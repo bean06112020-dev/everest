@@ -1,0 +1,2363 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Everest 3D Expedition & Multi-Day Trails - Bé Bean</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #7dd3fc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    #debugErr {
+      display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      background: rgba(127, 29, 29, 0.95); color: #fecaca; border: 2px solid #f87171;
+      border-radius: 14px; padding: 14px 18px; max-width: 90%; z-index: 99;
+      font-size: 0.85rem; font-weight: 700; white-space: pre-wrap;
+    }
+
+    /* Banner hiệu ứng Mặt Trời Mọc Ngày Mới */
+    #dawnOverlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 15;
+      background: radial-gradient(circle at 50% 25%, rgba(254, 240, 138, 0.52), rgba(251, 146, 60, 0.18) 55%, transparent 80%);
+      opacity: 0; transition: opacity 0.8s ease;
+      display: flex; align-items: flex-start; justify-content: center; padding-top: 168px;
+    }
+    .dawn-badge {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff; border: 2.5px solid #fef08a;
+      border-radius: 999px; padding: 8px 18px;
+      font-weight: 900; font-size: 0.95rem;
+      box-shadow: 0 8px 24px rgba(234, 88, 12, 0.45);
+    }
+
+    .hud-top {
+      position: fixed; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 8px; pointer-events: none; z-index: 10;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.86);
+      color: #fff; border: 1.5px solid rgba(255,255,255,0.25);
+      border-radius: 14px; padding: 8px 11px;
+      backdrop-filter: blur(6px); pointer-events: auto;
+      max-width: 62%;
+    }
+    .station-title { font-weight: 800; font-size: 0.88rem; color: #38bdf8; }
+    .time-line { font-size: 0.74rem; color: #fde68a; font-weight: 800; margin-top: 2px; }
+    .weather-line { font-size: 0.72rem; color: #bae6fd; font-weight: 700; margin-top: 2px; }
+    .quest-line { font-size: 0.72rem; color: #e2e8f0; margin-top: 3px; line-height: 1.28; }
+
+    .bars { display: flex; flex-direction: column; gap: 4px; min-width: 132px; max-width: 36%; }
+    .bar-row { font-size: 0.72rem; font-weight: 700; }
+    .bar-bg { height: 6px; background: rgba(255,255,255,0.2); border-radius: 99px; overflow: hidden; margin-top: 2px; }
+    .bar-fill { height: 100%; width: 100%; background: #22c55e; transition: width 0.2s; }
+
+    .quick-bar {
+      position: fixed; top: 134px; left: 8px;
+      display: flex; gap: 5px; flex-wrap: wrap; z-index: 10; max-width: 96%;
+    }
+    .mini-btn {
+      background: rgba(255,255,255,0.95); color: #0f172a;
+      border: 1.5px solid #0f172a; border-radius: 10px;
+      padding: 5px 8px; font-size: 0.73rem; font-weight: 800; cursor: pointer;
+    }
+    .mini-btn.badge-btn { background: #fef08a; border-color: #ca8a04; }
+    .pill-stat {
+      background: rgba(15, 23, 42, 0.88); color: #facc15;
+      border: 1.5px solid #facc15; border-radius: 10px;
+      padding: 5px 8px; font-size: 0.73rem; font-weight: 900;
+    }
+    .pill-wood {
+      background: rgba(120, 53, 15, 0.92); color: #fed7aa;
+      border: 1.5px solid #fdba74; border-radius: 10px;
+      padding: 5px 8px; font-size: 0.73rem; font-weight: 900;
+    }
+    .pill-food {
+      background: rgba(21, 128, 61, 0.92); color: #dcfce7;
+      border: 1.5px solid #86efac; border-radius: 10px;
+      padding: 5px 8px; font-size: 0.73rem; font-weight: 900;
+    }
+
+    .toast {
+      position: fixed; bottom: 146px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); color: #fff;
+      padding: 8px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      text-align: center; max-width: 92%; z-index: 10; pointer-events: none;
+    }
+
+    .joystick-zone {
+      position: fixed; bottom: 20px; left: 18px;
+      width: 108px; height: 108px; border-radius: 50%;
+      background: rgba(255,255,255,0.22); border: 2px solid rgba(255,255,255,0.65);
+      z-index: 12; touch-action: none;
+    }
+    .joystick-knob {
+      position: absolute; top: 29px; left: 29px;
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(255,255,255,0.9); box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+
+    .right-controls {
+      position: fixed; bottom: 20px; right: 14px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 12;
+    }
+    .action-row { display: flex; gap: 8px; }
+    .ctrl-btn {
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 2.5px solid rgba(255,255,255,0.85);
+      background: rgba(15, 23, 42, 0.82); color: #fff;
+      font-weight: 900; font-size: 0.76rem;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; cursor: pointer; touch-action: manipulation;
+    }
+    .ctrl-btn:active { transform: scale(0.93); background: rgba(2, 132, 199, 0.92); }
+    .btn-pill {
+      width: auto; height: 34px; border-radius: 999px; padding: 0 11px; font-size: 0.73rem;
+    }
+    .btn-shop { background: rgba(124, 58, 237, 0.94); display: none; }
+    .btn-eat { background: rgba(217, 119, 6, 0.95); }
+    .btn-camp { background: rgba(234, 88, 12, 0.94); }
+    .btn-sleep { background: rgba(79, 70, 229, 0.94); display: none; }
+    .btn-supply { background: rgba(22, 163, 74, 0.94); }
+    .btn-challenge { background: rgba(147, 51, 234, 0.94); display: none; }
+    .btn-heli { background: rgba(220, 38, 38, 0.88); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 30;
+    }
+    .modal-card {
+      background: #ffffff; color: #0f172a;
+      border-radius: 20px; border: 3px solid #38bdf8;
+      max-width: 450px; width: 100%; padding: 18px;
+      max-height: 85vh; overflow-y: auto;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.35);
+    }
+    .modal-title { font-size: 1.08rem; font-weight: 900; margin: 0 0 5px; }
+    .modal-sub { font-size: 0.84rem; color: #475569; margin-bottom: 12px; }
+
+    .opt-btn {
+      display: block; width: 100%; text-align: left;
+      background: #f1f5f9; border: 2px solid #cbd5e1;
+      border-radius: 12px; padding: 11px 13px; margin-bottom: 8px;
+      font-size: 0.9rem; font-weight: 800; color: #0f172a; cursor: pointer;
+    }
+    .opt-btn:active { background: #e0f2fe; border-color: #0284c7; }
+
+    .stall-item {
+      border: 2px solid #e2e8f0; background: #f8fafc;
+      border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .buy-btn {
+      background: #16a34a; color: #fff; border: none; border-radius: 10px;
+      padding: 8px 11px; font-weight: 800; font-size: 0.8rem; cursor: pointer; white-space: nowrap;
+    }
+
+    .badge-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+    }
+    .badge-card {
+      border: 2px solid #cbd5e1; border-radius: 14px; padding: 10px;
+      background: #f8fafc; opacity: 0.55;
+    }
+    .badge-card.unlocked {
+      opacity: 1; background: #fefce8; border-color: #eab308;
+    }
+    .badge-icon { font-size: 1.5rem; }
+    .badge-name { font-weight: 800; font-size: 0.84rem; margin-top: 4px; }
+    .badge-desc { font-size: 0.74rem; color: #475569; margin-top: 2px; }
+
+    .close-btn {
+      margin-top: 10px; width: 100%; padding: 11px;
+      border-radius: 12px; border: none; background: #0f172a; color: #fff;
+      font-weight: 800; font-size: 0.9rem; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="debugErr"></div>
+
+  <div id="dawnOverlay">
+    <div class="dawn-badge" id="dawnText">🌅 BÌNH MINH NGÀY 2 • MẶT TRỜI MỌC RỰC RỠ!</div>
+  </div>
+
+  <div class="hud-top">
+    <div class="panel">
+      <div class="station-title" id="hudStation">📍 1. Lukla (~2.860 m)</div>
+      <div class="time-line" id="hudTime">☀️ Ngày 1 • Ban ngày (còn 65s)</div>
+      <div class="weather-line" id="hudWeather">🌤️ Thời tiết: Trời quang núi cao</div>
+      <div class="quest-line" id="hudQuest">🎯 Trạm rộng 10x nhiều lều NPC! Chặng tới Phakding dài ~420m qua rừng, sông, đường mòn & đá gồ ghề (mất vài ngày).</div>
+    </div>
+    <div class="panel bars">
+      <div class="bar-row">💪 Thể lực <span id="txtStam">100%</span>
+        <div class="bar-bg"><div class="bar-fill" id="barStam"></div></div>
+      </div>
+      <div class="bar-row">🧥 Giữ ấm <span id="txtWarm">100%</span>
+        <div class="bar-bg"><div class="bar-fill" id="barWarm"></div></div>
+      </div>
+      <div class="bar-row">🫁 Thích nghi <span id="txtAccl">100%</span>
+        <div class="bar-bg"><div class="bar-fill" id="barAccl"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="quick-bar">
+    <div class="pill-stat">🪙 <span id="coinCount">15</span></div>
+    <div class="pill-wood">🪵 Củi: <span id="woodCount">6</span></div>
+    <div class="pill-food">🍜 Đồ ăn: <span id="foodCount">5</span></div>
+    <button class="mini-btn" onclick="cycleOutfit()">👕 Đổi áo</button>
+    <button class="mini-btn" onclick="cyclePet()">🐾 Bạn: <span id="petLabel">Yak</span></button>
+    <button class="mini-btn badge-btn" onclick="openBadges()">🏅 Huy Hiệu (<span id="badgeCount">0</span>/8)</button>
+  </div>
+
+  <div class="toast" id="toastMsg">Trạm Lukla mở rộng 10 lần với khu trại nhiều lều NPC! Bấm 'Tiếp tế trạm' để bổ sung củi & đồ ăn trước khi lên đường!</div>
+
+  <div class="joystick-zone" id="joyZone">
+    <div class="joystick-knob" id="joyKnob"></div>
+  </div>
+
+  <div class="right-controls">
+    <button class="ctrl-btn btn-pill btn-shop" id="btnTalkNPC" onclick="openNPCModal()">🧑‍💼 Mua / Đổi đồ NPC</button>
+    <button class="ctrl-btn btn-pill btn-challenge" id="btnChallenge" onclick="openChallengeModal()">🪐 Giải thử thách</button>
+    <button class="ctrl-btn btn-pill btn-eat" onclick="eatRation()">🍜 Ăn uống (<span id="btnFoodNum">5</span>)</button>
+    <button class="ctrl-btn btn-pill btn-camp" id="btnCamp" onclick="toggleCampfire()">⛺ Dựng Lều Mông Cổ</button>
+    <button class="ctrl-btn btn-pill btn-sleep" id="btnSleep" onclick="toggleSleepInTent()">🛌 Nằm nệm trong lều</button>
+    <button class="ctrl-btn btn-pill btn-supply" onclick="claimSupply()">🏕️ Tiếp tế trạm</button>
+    <button class="ctrl-btn btn-pill btn-heli" onclick="rescueToStation()">🚁 Cứu hộ về trạm</button>
+    <div class="action-row">
+      <button class="ctrl-btn" id="btnSprint">⚡ CHẠY</button>
+      <button class="ctrl-btn" id="btnJump">⬆️ NHẢY</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="npcModal">
+    <div class="modal-card">
+      <div class="modal-title" id="npcTitle">🧑‍💼 Gian Hàng NPC</div>
+      <div class="modal-sub" id="npcSub">Dùng Coin để mua hoặc trao đổi đồ tiếp tế!</div>
+      <div id="npcStallList"></div>
+      <button class="close-btn" onclick="closeModal('npcModal')">Rời quầy</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="challengeModal">
+    <div class="modal-card">
+      <div class="modal-title" id="chTitle">🪐 Điểm Thử Thách</div>
+      <div class="modal-sub">Trả lời đúng để hồi năng lượng và nhận Coin!</div>
+      <div style="font-weight:800; font-size:0.98rem; margin-bottom:12px;" id="chQuestion"></div>
+      <div id="chOptions"></div>
+      <div id="chFeedback" style="font-size:0.85rem; font-weight:700; margin-top:6px;"></div>
+      <button class="close-btn" onclick="closeModal('challengeModal')">Đóng</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="badgeModal">
+    <div class="modal-card">
+      <div class="modal-title">🏅 Tủ Huy Hiệu Vượt Qua Chính Mình</div>
+      <div class="modal-sub" id="badgeSummary">Hoàn thành từng chặng để mở khóa huy hiệu!</div>
+      <div class="badge-grid" id="badgeGrid"></div>
+      <button class="close-btn" onclick="closeModal('badgeModal')">Tiếp tục phiêu lưu</button>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("error", function (ev) {
+      const box = document.getElementById("debugErr");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = "Lỗi chạy trang:\n" + (ev.message || "Không tải được thư viện Three.js") + (ev.lineno ? (" (dòng " + ev.lineno + ")") : "");
+      }
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    if (typeof THREE === "undefined") {
+      throw new Error("Không tải được thư viện Three.js từ mạng.");
+    }
+
+    // 0. BIẾN TRẠNG THÁI CHƠI
+    let currentStationIdx = 0;
+    let highestStationReached = 0;
+    let stamina = 100, warmth = 100, acclim = 100;
+    let coinTotal = 15;
+    let firewood = 6;
+    let foodCount = 5;
+    let campActive = false;
+    let sleepingInTent = false;
+    let savedOutdoorPos = null;
+    let mallPortalCooldown = 0;
+    let unlockedBadges = JSON.parse(localStorage.getItem("bean_everest_badges") || "[]");
+    let activeChallenge = null;
+    let activeNPC = null;
+
+    const DAY_DURATION = 65;
+    const NIGHT_DURATION = 30;
+    let dayNumber = 1;
+    let isNight = false;
+    let phaseTimer = DAY_DURATION;
+    let dawnBannerTimer = 0;
+    let weatherMode = "clear";
+    let weatherTimer = 15;
+
+    // 1. 9 TRẠM EVEREST CÁCH NHAU ~420M (MẤT VÀI NGÀY TRONG GAME ĐỂ ĐI QUA MỖI CHẶNG)
+    const STATIONS = [
+      {
+        name: "1. Lukla", alt: "~2.860 m",
+        mallTitle: "Mall Lukla",
+        routeMix: ["forest", "river", "trail", "rough", "forest"],
+        pos: new THREE.Vector3(0, 2, 0),
+        questText: "Hành trình ~420m (2–3 ngày) qua rừng thông, sông xanh, đường mòn & đá gồ ghề tới Phakding (2.610 m)!",
+        rewardBadge: null
+      },
+      {
+        name: "2. Phakding", alt: "2.610 m",
+        mallTitle: "Mall Phakding",
+        routeMix: ["river", "trail", "rough", "forest", "river"],
+        pos: new THREE.Vector3(0, 1, -420),
+        questText: "Vượt sông băng, đường mòn vách núi & đá gồ ghề ~420m lên Namche Bazaar (3.440 m)!",
+        rewardBadge: { id: "b1", icon: "🥾", title: "Bước Khởi Đầu", desc: "Hoàn thành chặng dài Lukla → Phakding (2.610 m)" }
+      },
+      {
+        name: "3. Namche Bazaar", alt: "3.440 m",
+        mallTitle: "Mall Namche Bazaar",
+        routeMix: ["rough", "trail", "forest", "river", "rough"],
+        pos: new THREE.Vector3(24, 15, -840),
+        questText: "Chặng dài ~420m qua hẻm đá gồ ghề, rừng sương & suối núi tới Tengboche (3.860 m)!",
+        rewardBadge: { id: "b2", icon: "⛰️", title: "Vượt Dốc Sông Núi", desc: "Chinh phục chặng nhiều ngày lên Namche (3.440 m)" }
+      },
+      {
+        name: "4. Tengboche", alt: "3.860 m",
+        mallTitle: "Mall Tengboche",
+        routeMix: ["forest", "rough", "river", "trail", "ice"],
+        pos: new THREE.Vector3(-20, 29, -1260),
+        questText: "Đi xuyên rừng cổ thụ, vượt sông & dốc tuyết đầu mùa ~420m tới Dingboche (4.410 m)!",
+        rewardBadge: { id: "b3", icon: "🏯", title: "Thị Trấn Trên Mây", desc: "Vượt rừng sương tới Tengboche (3.860 m)" }
+      },
+      {
+        name: "5. Dingboche", alt: "4.410 m",
+        mallTitle: "Mall Dingboche",
+        routeMix: ["river", "ice", "rough", "trail", "ice"],
+        pos: new THREE.Vector3(22, 44, -1680),
+        questText: "Vượt sông băng, đường mòn cao nguyên & sườn tuyết ~420m tới Lobuche (4.940 m)!",
+        rewardBadge: { id: "b4", icon: "🔥", title: "Kiên Cường Trước Gió", desc: "Chạm cao nguyên Dingboche (4.410 m)" }
+      },
+      {
+        name: "6. Lobuche", alt: "4.940 m",
+        mallTitle: "Mall Lobuche",
+        routeMix: ["ice", "rough", "ice", "trail", "ice"],
+        pos: new THREE.Vector3(-18, 60, -2100),
+        questText: "Leo sườn băng tuyết, đá gồ ghề & bệ bật ~420m tới Gorakshep (5.164 m)!",
+        rewardBadge: { id: "b5", icon: "❄️", title: "Bước Chân Trên Băng", desc: "Vượt vùng băng giá tới Lobuche (4.940 m)" }
+      },
+      {
+        name: "7. Gorakshep", alt: "5.164 m",
+        mallTitle: "Mall Gorakshep",
+        routeMix: ["rough", "ice", "rough", "ice", "ice"],
+        pos: new THREE.Vector3(16, 76, -2520),
+        questText: "Vượt bãi đá băng gồ ghề & dốc tuyết cao ~420m tới Everest Base Camp (5.364 m)!",
+        rewardBadge: { id: "b6", icon: "🧭", title: "Chinh Phục Độ Cao 5.000m", desc: "Vượt mốc 5.164 m tại Gorakshep" }
+      },
+      {
+        name: "8. Everest Base Camp", alt: "5.364 m",
+        mallTitle: "Mall Everest Base Camp",
+        routeMix: ["ice", "ice", "rough", "ice", "ice"],
+        pos: new THREE.Vector3(0, 92, -2940),
+        questText: "Chặng cuối ~420m trên băng tuyết vĩnh cửu & bệ bật lên Đỉnh Everest (8.849 m)!",
+        rewardBadge: { id: "b7", icon: "⛺", title: "Chiến Binh Base Camp", desc: "Chạm mốc Everest Base Camp (5.364 m)" }
+      },
+      {
+        name: "9. Đỉnh Everest", alt: "8.849 m",
+        mallTitle: "Mall Đỉnh Everest",
+        routeMix: ["ice"],
+        pos: new THREE.Vector3(0, 124, -3360),
+        questText: "Chinh phục nóc nhà thế giới! Mở Tủ Huy Hiệu hoặc ghé Mall Đỉnh Everest 3 tầng.",
+        rewardBadge: { id: "b8", icon: "👑", title: "Nóc Nhà Thế Giới 8.849m", desc: "Chinh phục thành công Đỉnh Everest!" }
+      }
+    ];
+
+    const ALL_BADGES = STATIONS.filter(s => s.rewardBadge).map(s => s.rewardBadge);
+
+    const SOLAR_QUESTIONS = [
+      { type: "🪐 Hệ Mặt Trời", q: "Hành tinh nào nằm gần Mặt Trời nhất?", opts: ["Sao Thủy", "Sao Hỏa", "Sao Mộc"], ans: 0 },
+      { type: "🪐 Hệ Mặt Trời", q: "Hành tinh nào lớn nhất trong Hệ Mặt Trời?", opts: ["Trái Đất", "Sao Mộc", "Sao Kim"], ans: 1 },
+      { type: "🪐 Hệ Mặt Trời", q: "Hành tinh nào có vành đai lớn rực rỡ nhất?", opts: ["Sao Thổ", "Sao Thủy", "Sao Hỏa"], ans: 0 },
+      { type: "🪐 Hệ Mặt Trời", q: "Hành tinh nào được gọi là 'Hành tinh Đỏ'?", opts: ["Sao Kim", "Sao Hải Vương", "Sao Hỏa"], ans: 2 },
+      { type: "🪐 Hệ Mặt Trời", q: "Hệ Mặt Trời có bao nhiêu hành tinh chính?", opts: ["7 hành tinh", "8 hành tinh", "9 hành tinh"], ans: 1 },
+      { type: "🪐 Hệ Mặt Trời", q: "Trái Đất đứng thứ mấy tính từ Mặt Trời ra ngoài?", opts: ["Thứ 2", "Thứ 3", "Thứ 4"], ans: 1 },
+      { type: "🪐 Hệ Mặt Trời", q: "Vệ tinh tự nhiên quay quanh Trái Đất là gì?", opts: ["Mặt Trăng", "Sao Kim", "Sao Chổi"], ans: 0 },
+      { type: "🪐 Hệ Mặt Trời", q: "Hành tinh nào ở xa Mặt Trời nhất trong 8 hành tinh?", opts: ["Sao Thiên Vương", "Sao Hải Vương", "Sao Thổ"], ans: 1 }
+    ];
+
+    function makeMathQuestion() {
+      const mode = Math.floor(Math.random() * 4);
+      let q = "", ans = 0;
+      if (mode === 0) {
+        const a = Math.floor(Math.random() * 55) + 12;
+        const b = Math.floor(Math.random() * (99 - a)) + 5;
+        ans = a + b; q = `Tính nhẩm nhanh: ${a} + ${b} = ?`;
+      } else if (mode === 1) {
+        const a = Math.floor(Math.random() * 65) + 30;
+        const b = Math.floor(Math.random() * (a - 5)) + 4;
+        ans = a - b; q = `Tính nhẩm nhanh: ${a} - ${b} = ?`;
+      } else if (mode === 2) {
+        const a = Math.floor(Math.random() * 8) + 2;
+        const b = Math.floor(Math.random() * (Math.floor(100 / a) - 1)) + 2;
+        ans = a * b; q = `Tính nhẩm nhanh: ${a} × ${b} = ?`;
+      } else {
+        const divisor = Math.floor(Math.random() * 8) + 2;
+        const quotient = Math.floor(Math.random() * Math.floor(100 / divisor)) + 2;
+        ans = quotient; q = `Tính nhẩm nhanh: ${divisor * quotient} ÷ ${divisor} = ?`;
+      }
+      const wrong1 = Math.max(1, ans + (Math.random() < 0.5 ? 2 : -2));
+      const wrong2 = ans + 5;
+      const opts = [ans, wrong1, wrong2].sort(() => Math.random() - 0.5);
+      return { type: "🧮 Toán Phạm Vi 100", q, opts: opts.map(String), ans: opts.indexOf(ans) };
+    }
+
+    function makeSignTexture(text, bgColor = "#0f172a", fgColor = "#fde047", fontSize = 38) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = fgColor;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, c.width - 12, c.height - 12);
+      ctx.fillStyle = fgColor;
+      ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function setToast(msg) {
+      document.getElementById("toastMsg").textContent = msg;
+    }
+
+    function saveBadges() {
+      localStorage.setItem("bean_everest_badges", JSON.stringify(unlockedBadges));
+      document.getElementById("badgeCount").textContent = unlockedBadges.length;
+    }
+
+    function unlockBadge(badgeObj) {
+      if (!badgeObj || unlockedBadges.includes(badgeObj.id)) return;
+      unlockedBadges.push(badgeObj.id);
+      saveBadges();
+      setToast(`🏅 Mở khóa huy hiệu "${badgeObj.title}"!`);
+    }
+
+    // 2. THREE.JS & ÁNH SÁNG + MẶT TRỜI BÌNH MINH
+    const canvas = document.getElementById("gameCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const outdoorScene = new THREE.Scene();
+    outdoorScene.background = new THREE.Color(0x7dd3fc);
+    outdoorScene.fog = new THREE.FogExp2(0xdbeafe, 0.0018);
+
+    const mallScene = new THREE.Scene();
+    mallScene.background = new THREE.Color(0xe0f2fe);
+    mallScene.fog = new THREE.FogExp2(0xe0f2fe, 0.0085);
+
+    let activeScene = outdoorScene;
+    let inMall = false;
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1600);
+
+    // Mặt Trời rực rỡ với quầng sáng & tia nắng bình minh
+    const sunGroup = new THREE.Group();
+    const sunCore = new THREE.Mesh(
+      new THREE.SphereGeometry(18, 24, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    const sunHalo1 = new THREE.Mesh(
+      new THREE.SphereGeometry(28, 20, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.42 })
+    );
+    const sunHalo2 = new THREE.Mesh(
+      new THREE.SphereGeometry(42, 20, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.22 })
+    );
+    sunGroup.add(sunCore, sunHalo1, sunHalo2);
+    outdoorScene.add(sunGroup);
+
+    const outHemi = new THREE.HemisphereLight(0xffffff, 0x475569, 1.25);
+    outdoorScene.add(outHemi);
+    const outSun = new THREE.DirectionalLight(0xfffbeb, 1.25);
+    outSun.position.set(50, 150, 40);
+    outdoorScene.add(outSun);
+
+    const outTorch = new THREE.PointLight(0xff9e00, 0.4, 38);
+    outdoorScene.add(outTorch);
+
+    mallScene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.55));
+    const mallDirLight = new THREE.DirectionalLight(0xfffbeb, 1.0);
+    mallDirLight.position.set(10, 30, 15);
+    mallScene.add(mallDirLight);
+
+    // Tuyết & mưa tuyết ngẫu nhiên
+    const SNOW_COUNT = 560;
+    const snowPositions = new Float32Array(SNOW_COUNT * 3);
+    const snowSpeeds = new Float32Array(SNOW_COUNT);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 85;
+      snowPositions[i * 3 + 1] = Math.random() * 38;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 85;
+      snowSpeeds[i] = 4 + Math.random() * 5;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.44, transparent: true, opacity: 0.9 });
+    const snowPoints = new THREE.Points(snowGeo, snowMat);
+    snowPoints.visible = false;
+    outdoorScene.add(snowPoints);
+
+    function rollRandomWeather() {
+      const highBias = currentStationIdx >= 4 ? 0.35 : 0;
+      const r = Math.random() + highBias;
+      if (r < 0.50) {
+        weatherMode = "clear";
+        snowPoints.visible = false;
+        weatherTimer = 16 + Math.random() * 10;
+      } else if (r < 0.85) {
+        weatherMode = "snow";
+        snowPoints.visible = true;
+        snowMat.size = 0.46;
+        weatherTimer = 13 + Math.random() * 9;
+        if (!inMall) setToast("❄️ Tuyết rơi trên đường núi! Nhớ giữ ấm hoặc dựng lều nhé!");
+      } else {
+        weatherMode = "sleet";
+        snowPoints.visible = true;
+        snowMat.size = 0.35;
+        weatherTimer = 11 + Math.random() * 8;
+        if (!inMall) setToast("🌨️ Mưa tuyết & gió núi ập đến!");
+      }
+    }
+
+    // 3. CÁC HÀM DỰNG NHÂN VẬT, LỀU TRẠI, ĐỊA HÌNH & TRẠM DỪNG MỞ RỘNG 10X
+    const groundBoxes = [];
+    const rampSurfaces = [];
+    const jumpPads = [];
+    const coins = [];
+    const mallDoors = [];
+    const outdoorMallShoppers = [];
+    const stationCampNPCs = [];
+
+    function createRobloxRig(shirtColor, pantsColor, hasBackpack) {
+      const group = new THREE.Group();
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xfcd34d });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: pantsColor });
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), skinMat);
+      head.position.y = 2.35;
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.15, 0.55), shirtMat);
+      torso.position.y = 1.35;
+
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.05, 0.45), shirtMat);
+      leftArm.position.set(-0.82, 1.38, 0);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.05, 0.45), shirtMat);
+      rightArm.position.set(0.82, 1.38, 0);
+
+      const shoppingBag = new THREE.Group();
+      const bagBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.62, 0.38),
+        new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+      );
+      const bagHandle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.18, 0.08),
+        new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+      );
+      bagHandle.position.y = 0.38;
+      shoppingBag.add(bagBody, bagHandle);
+      shoppingBag.position.set(0, -0.62, -0.18);
+      shoppingBag.visible = false;
+      rightArm.add(shoppingBag);
+
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.95, 0.5), pantsMat);
+      leftLeg.position.set(-0.28, 0.47, 0);
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.95, 0.5), pantsMat);
+      rightLeg.position.set(0.28, 0.47, 0);
+
+      group.add(head, torso, leftArm, rightArm, leftLeg, rightLeg);
+      if (hasBackpack) {
+        const bp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.4), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
+        bp.position.set(0, 1.4, 0.45);
+        group.add(bp);
+      }
+      return { group, shirtMat, leftArm, rightArm, leftLeg, rightLeg, shoppingBag };
+    }
+
+    function createStationNPCTent(kind, roofColor) {
+      const g = new THREE.Group();
+      if (kind === "cone") {
+        const tent = new THREE.Mesh(
+          new THREE.ConeGeometry(2.9, 3.2, 6),
+          new THREE.MeshLambertMaterial({ color: roofColor })
+        );
+        tent.position.y = 1.6;
+        g.add(tent);
+      } else if (kind === "ridge") {
+        const tent = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.4, 2.4, 4.4, 3),
+          new THREE.MeshLambertMaterial({ color: roofColor })
+        );
+        tent.rotation.x = Math.PI / 2;
+        tent.rotation.z = Math.PI / 2;
+        tent.position.y = 1.3;
+        g.add(tent);
+      } else {
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.6, 3.6, 2.4, 16),
+          new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
+        );
+        base.position.y = 1.2;
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(3.8, 1.8, 16),
+          new THREE.MeshLambertMaterial({ color: roofColor })
+        );
+        cap.position.y = 3.3;
+        g.add(base, cap);
+      }
+      return g;
+    }
+
+    function createGoodsDisplay(kindIdx) {
+      const g = new THREE.Group();
+      const palette = [0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0xf43f5e, 0xa855f7];
+      for (let k = -2; k <= 2; k++) {
+        const zOff = k * 0.95;
+        let itemMesh;
+        if (kindIdx === 0 || kindIdx === 1) {
+          itemMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.26, 0.18, 0.28, 12),
+            new THREE.MeshLambertMaterial({ color: palette[(k + 3) % palette.length] })
+          );
+        } else if (kindIdx === 2 || kindIdx === 6) {
+          itemMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 12, 10),
+            new THREE.MeshLambertMaterial({ color: kindIdx === 2 ? 0xfef3c7 : 0xef4444 })
+          );
+        } else if (kindIdx === 3) {
+          itemMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.14, 0.68, 8),
+            new THREE.MeshLambertMaterial({ color: 0x78350f })
+          );
+          itemMesh.rotation.z = Math.PI / 2;
+        } else if (kindIdx === 5) {
+          itemMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.15, 0.15, 0.56, 10),
+            new THREE.MeshLambertMaterial({ color: 0x0ea5e9 })
+          );
+        } else {
+          itemMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, 0.36, 0.45),
+            new THREE.MeshLambertMaterial({ color: palette[(k + 4) % palette.length] })
+          );
+        }
+        itemMesh.position.set(0, 0.2, zOff);
+        g.add(itemMesh);
+      }
+      return g;
+    }
+
+    function addFlatGround(x, y, z, w, h, d, color) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshLambertMaterial({ color })
+      );
+      mesh.position.set(x, y - h / 2, z);
+      outdoorScene.add(mesh);
+      groundBoxes.push({
+        minX: x - w / 2, maxX: x + w / 2,
+        minZ: z - d / 2, maxZ: z + d / 2,
+        topY: y
+      });
+      return mesh;
+    }
+
+    function addSmoothRamp(p1, p2, width, color) {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dz = p2.z - p1.z;
+      const horizLen = Math.hypot(dx, dz);
+      const totalLen = Math.hypot(horizLen, dy);
+
+      const group = new THREE.Group();
+      group.position.set((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, (p1.z + p2.z) / 2);
+      group.rotation.order = "YXZ";
+      group.rotation.y = Math.atan2(dx, dz);
+      group.rotation.x = -Math.atan2(dy, horizLen);
+
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 2.2, totalLen + 1.4),
+        new THREE.MeshLambertMaterial({ color })
+      );
+      mesh.position.y = -1.1;
+      group.add(mesh);
+
+      const borderMat = new THREE.MeshLambertMaterial({ color: 0xfef08a });
+      const bLeft = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, totalLen + 1.2), borderMat);
+      bLeft.position.set(-width / 2 + 0.2, 0.1, 0);
+      const bRight = bLeft.clone();
+      bRight.position.x = width / 2 - 0.2;
+      group.add(bLeft, bRight);
+
+      outdoorScene.add(group);
+      rampSurfaces.push({ p1: p1.clone(), p2: p2.clone(), halfW: width / 2 + 0.55 });
+    }
+
+    function addJumpPad(x, y, z, boostY = 18.0) {
+      const padGroup = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.3, 0.35, 16),
+        new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+      );
+      base.position.y = 0.18;
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.35, 1.25, 0.35, 16),
+        new THREE.MeshLambertMaterial({ color: 0xef4444 })
+      );
+      top.position.y = 0.48;
+      padGroup.add(base, top);
+      padGroup.position.set(x, y, z);
+      outdoorScene.add(padGroup);
+      jumpPads.push({ pos: new THREE.Vector3(x, y, z), boostY });
+    }
+
+    function addCoin(x, y, z) {
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 0.18, 16),
+        new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x854d0e })
+      );
+      coin.rotation.z = Math.PI / 2;
+      coin.position.set(x, y + 1.1, z);
+      outdoorScene.add(coin);
+      coins.push({ mesh: coin, baseY: y + 1.1, collected: false });
+    }
+
+    function addTree(x, y, z, scale = 1, isSnowTip = false) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24 * scale, 0.36 * scale, 1.6 * scale, 6),
+        new THREE.MeshLambertMaterial({ color: 0x78350f })
+      );
+      trunk.position.y = 0.8 * scale;
+      const crown1 = new THREE.Mesh(
+        new THREE.ConeGeometry(1.55 * scale, 3.0 * scale, 6),
+        new THREE.MeshLambertMaterial({ color: isSnowTip ? 0x4d7c0f : 0x15803d })
+      );
+      crown1.position.y = 2.4 * scale;
+      const crown2 = new THREE.Mesh(
+        new THREE.ConeGeometry(1.1 * scale, 2.3 * scale, 6),
+        new THREE.MeshLambertMaterial({ color: isSnowTip ? 0xecfeff : 0x16a34a })
+      );
+      crown2.position.y = 3.7 * scale;
+      g.add(trunk, crown1, crown2);
+      g.position.set(x, y, z);
+      outdoorScene.add(g);
+    }
+
+    function addRockCluster(x, y, z, scale = 1, color = 0x78716c) {
+      const g = new THREE.Group();
+      const r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3 * scale, 0), new THREE.MeshLambertMaterial({ color }));
+      r1.position.set(0, 0.8 * scale, 0);
+      const r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 * scale, 0), new THREE.MeshLambertMaterial({ color: 0x57534e }));
+      r2.position.set(0.9 * scale, 0.55 * scale, 0.4 * scale);
+      g.add(r1, r2);
+      g.position.set(x, y, z);
+      outdoorScene.add(g);
+    }
+
+    const sideCreatures = [];
+    function addSideCreature(x, y, z, kind) {
+      const g = new THREE.Group();
+      if (kind === "monkey") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.85, 0.55), new THREE.MeshLambertMaterial({ color: 0x7c2d12 }));
+        body.position.y = 0.65;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 0.58), new THREE.MeshLambertMaterial({ color: 0x9a3412 }));
+        head.position.set(0, 1.25, 0);
+        const face = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.1), new THREE.MeshLambertMaterial({ color: 0xfdba74 }));
+        face.position.set(0, 1.2, -0.28);
+        g.add(body, head, face);
+      } else {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 1.25), new THREE.MeshLambertMaterial({ color: 0xd6d3d1 }));
+        body.position.y = 0.65;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.58, 0.65), new THREE.MeshLambertMaterial({ color: 0xe7e5e4 }));
+        head.position.set(0, 1.05, -0.68);
+        g.add(body, head);
+      }
+      g.position.set(x, y, z);
+      g.lookAt(x * 0.2, y, z);
+      outdoorScene.add(g);
+      sideCreatures.push({ group: g, baseY: y, phase: Math.random() * Math.PI * 2, kind });
+    }
+
+    // DỰNG TRẠM DỪNG MỞ RỘNG GẤP 10 LẦN (180M X 160M) + KHU TRẠI 10 LỀU & 12 NPC
+    function buildExpandedStationAndMall(st, idx) {
+      // Sân trạm rộng 180m x 160m (từ z+80 đến z-80)
+      const padColor = idx === 8 ? 0xfacc15 : (idx >= 5 ? 0xf1f5f9 : 0x4ade80);
+      addFlatGround(st.pos.x, st.pos.y, st.pos.z, 180, 6, 160, padColor);
+
+      // Lối lát đá chính xuyên qua trạm
+      const mainRoad = new THREE.Mesh(
+        new THREE.BoxGeometry(10, 0.12, 158),
+        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+      );
+      mainRoad.position.set(st.pos.x, st.pos.y + 0.06, st.pos.z);
+      outdoorScene.add(mainRoad);
+
+      // Cổng chào lớn ở lối vào trạm
+      const gateGroup = new THREE.Group();
+      const postMat = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+      const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.85, 6.2, 0.85), postMat);
+      leftPost.position.set(-5.8, 3.1, 0);
+      const rightPost = leftPost.clone();
+      rightPost.position.x = 5.8;
+
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 2.0, 0.7),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(`${st.name.replace(/^\d+\.\s*/, "")} • ${st.alt}`) })
+      );
+      signBoard.position.set(0, 6.5, 0);
+      gateGroup.add(leftPost, rightPost, signBoard);
+      gateGroup.position.set(st.pos.x, st.pos.y, st.pos.z + 68);
+      outdoorScene.add(gateGroup);
+
+      // Khu Trại Nghỉ Ngơi NPC cực lớn bên cánh phải trạm (10 lều + lửa trại trung tâm + 12 NPC)
+      const campBanner = new THREE.Mesh(
+        new THREE.BoxGeometry(11, 1.8, 0.5),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture("KHU TRẠI NGHỈ NGƠI & TIẾP TẾ", "#9a3412", "#fef08a", 34) })
+      );
+      campBanner.position.set(st.pos.x + 34, st.pos.y + 4.8, st.pos.z + 36);
+      outdoorScene.add(campBanner);
+
+      const tentKinds = ["yurt", "cone", "ridge"];
+      const tentColors = [0xef4444, 0x0ea5e9, 0xf97316, 0xa855f7, 0x16a34a, 0xeab308, 0xec4899, 0x14b8a6];
+      const campOffsets = [
+        [22, -52], [44, -48], [64, -40],
+        [20, -20], [48, -18], [68, -10],
+        [22, 14],  [46, 18],  [66, 24],
+        [34, 48]
+      ];
+
+      campOffsets.forEach(([ox, oz], cIdx) => {
+        const tx = st.pos.x + ox;
+        const tz = st.pos.z + oz;
+        const tent = createStationNPCTent(tentKinds[cIdx % 3], tentColors[cIdx % tentColors.length]);
+        tent.position.set(tx, st.pos.y, tz);
+        outdoorScene.add(tent);
+
+        // NPC đứng hoặc đi dạo quanh từng lều
+        const npc = createRobloxRig(tentColors[(cIdx + 2) % tentColors.length], 0x1e293b, cIdx % 2 === 0);
+        npc.group.position.set(tx - 3.2, st.pos.y, tz + 2.8);
+        outdoorScene.add(npc.group);
+
+        stationCampNPCs.push({
+          rig: npc,
+          homeX: tx - 3.2,
+          homeZ: tz + 2.8,
+          baseY: st.pos.y,
+          phase: idx * 2.1 + cIdx * 1.3,
+          roam: cIdx % 2 === 0
+        });
+      });
+
+      // 2 Đống lửa trại lớn sưởi ấm giữa khu lều NPC + 2 NPC đứng sưởi ấm
+      [[-32], [16]].forEach(([fz], fIdx) => {
+        const fx = st.pos.x + 36;
+        const fzPos = st.pos.z + fz;
+        const stoneRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.2, 2.5, 0.45, 14),
+          new THREE.MeshLambertMaterial({ color: 0x475569 })
+        );
+        stoneRing.position.set(fx, st.pos.y + 0.22, fzPos);
+        const bigFlame = new THREE.Mesh(
+          new THREE.ConeGeometry(1.35, 2.8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xf97316 })
+        );
+        bigFlame.position.set(fx, st.pos.y + 1.6, fzPos);
+        outdoorScene.add(stoneRing, bigFlame);
+
+        const camper = createRobloxRig(fIdx === 0 ? 0xfacc15 : 0x38bdf8, 0x0f172a, true);
+        camper.group.position.set(fx - 3.2, st.pos.y, fzPos);
+        camper.group.rotation.y = -Math.PI / 2;
+        outdoorScene.add(camper.group);
+      });
+
+      // Hàng cây thông & mỏm đá trang trí quanh rìa trạm rộng
+      for (let edge = -68; edge <= 68; edge += 22) {
+        if (idx <= 4) {
+          addTree(st.pos.x - 80, st.pos.y, st.pos.z + edge, 1.35, idx >= 3);
+          addTree(st.pos.x + 80, st.pos.y, st.pos.z + edge, 1.35, idx >= 3);
+        } else {
+          addRockCluster(st.pos.x - 80, st.pos.y, st.pos.z + edge, 1.6, 0xcbd5e1);
+          addRockCluster(st.pos.x + 80, st.pos.y, st.pos.z + edge, 1.6, 0xcbd5e1);
+        }
+      }
+
+      // Mall 3 Tầng kính trong suốt bên cánh trái trạm
+      const mallW = 18.0;
+      const mallD = 22.0;
+      const floorH = 4.5;
+      const totalH = floorH * 3;
+      const mallX = st.pos.x - 36.0;
+      const mallZ = st.pos.z - 6;
+
+      const mallGroup = new THREE.Group();
+      mallGroup.position.set(mallX, st.pos.y, mallZ);
+
+      const glassMat = new THREE.MeshBasicMaterial({
+        color: 0xbae6fd, transparent: true, opacity: 0.28, side: THREE.DoubleSide
+      });
+      const slabMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+      const frameMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+
+      const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, totalH, mallD), glassMat);
+      backGlass.position.set(-mallW / 2, totalH / 2, 0);
+      const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(mallW, totalH, 0.18), glassMat);
+      leftGlass.position.set(0, totalH / 2, -mallD / 2);
+      const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(mallW, totalH, 0.18), glassMat);
+      rightGlass.position.set(0, totalH / 2, mallD / 2);
+
+      const frontX = mallW / 2;
+      const f1LeftGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, floorH, 8.6), glassMat);
+      f1LeftGlass.position.set(frontX, floorH / 2, -6.7);
+      const f1RightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, floorH, 8.6), glassMat);
+      f1RightGlass.position.set(frontX, floorH / 2, 6.7);
+      const f23FrontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, floorH * 2, mallD), glassMat);
+      f23FrontGlass.position.set(frontX, floorH * 2, 0);
+
+      mallGroup.add(backGlass, leftGlass, rightGlass, f1LeftGlass, f1RightGlass, f23FrontGlass);
+
+      [1, 2].forEach((fl) => {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(mallW - 0.3, 0.32, mallD - 0.3), slabMat);
+        slab.position.set(0, fl * floorH, 0);
+        mallGroup.add(slab);
+      });
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(mallW + 1.2, 0.9, mallD + 1.2),
+        new THREE.MeshLambertMaterial({ color: idx === 8 ? 0xeab308 : 0x0284c7 })
+      );
+      roof.position.y = totalH + 0.45;
+      mallGroup.add(roof);
+
+      [-mallD / 2, -2.4, 2.4, mallD / 2].forEach((pz) => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.36, totalH, 0.36), frameMat);
+        col.position.set(frontX, totalH / 2, pz);
+        mallGroup.add(col);
+      });
+
+      const topSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 2.3, 15.0),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(`${st.mallTitle.toUpperCase()} • 3 TẦNG`, "#0f172a", "#fde047") })
+      );
+      topSign.position.set(frontX + 0.4, totalH - 1.3, 0);
+      mallGroup.add(topSign);
+
+      const redCarpet = new THREE.Mesh(
+        new THREE.BoxGeometry(12.0, 0.12, 4.6),
+        new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+      );
+      redCarpet.position.set(frontX + 5.5, 0.06, 0);
+      mallGroup.add(redCarpet);
+
+      const stallColors = [0xf97316, 0x16a34a, 0x7c3aed, 0xe11d48, 0x0284c7, 0xd97706];
+      const priceLabels = ["MÌ 4🪙", "TRÀ 4🪙", "ÁO 6🪙", "CỦI 4🪙", "OXY 6🪙", "QUÀ VIP"];
+      const shopperColors = [0xec4899, 0x14b8a6, 0xf59e0b, 0x6366f1, 0x22c55e, 0xef4444];
+
+      for (let fl = 0; fl < 3; fl++) {
+        const baseY = fl * floorH + (fl > 0 ? 0.16 : 0);
+        [-5.6, 5.6].forEach((zStall, sIdx) => {
+          const kind = fl * 2 + sIdx;
+          const counter = new THREE.Mesh(
+            new THREE.BoxGeometry(1.8, 1.25, 5.2),
+            new THREE.MeshLambertMaterial({ color: stallColors[kind % stallColors.length] })
+          );
+          counter.position.set(-2.8, baseY + 0.62, zStall);
+
+          const goodsTop = createGoodsDisplay(kind);
+          goodsTop.position.set(-2.8, baseY + 1.25, zStall);
+
+          const backShelf = new THREE.Mesh(
+            new THREE.BoxGeometry(0.7, 2.4, 5.0),
+            new THREE.MeshLambertMaterial({ color: 0x78350f })
+          );
+          backShelf.position.set(-6.8, baseY + 1.2, zStall);
+          const shelfGoods = createGoodsDisplay((kind + 1) % 6);
+          shelfGoods.position.set(-6.7, baseY + 1.5, zStall);
+
+          const priceBoard = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, 0.75, 2.8),
+            new THREE.MeshBasicMaterial({ map: makeSignTexture(priceLabels[kind % priceLabels.length], "#0f172a", "#4ade80", 48) })
+          );
+          priceBoard.position.set(-1.85, baseY + 0.72, zStall);
+
+          const npc = createRobloxRig(sIdx === 0 ? 0xffffff : 0x38bdf8, 0x1e293b, false).group;
+          npc.position.set(-4.8, baseY, zStall);
+          npc.rotation.y = -Math.PI / 2;
+
+          mallGroup.add(counter, goodsTop, backShelf, shelfGoods, priceBoard, npc);
+        });
+
+        for (let s = 0; s < 2; s++) {
+          const shopper = createRobloxRig(shopperColors[(fl * 2 + s) % shopperColors.length], 0x334155, s === 0);
+          mallGroup.add(shopper.group);
+          const targetZ = s === 0 ? -5.6 : 5.6;
+          const entryX = fl === 0 ? 12.0 : 7.2;
+          const entryZ = s === 0 ? -0.9 : 0.9;
+
+          outdoorMallShoppers.push({
+            rig: shopper,
+            localY: baseY,
+            waypoints: [
+              new THREE.Vector3(entryX, baseY, entryZ),
+              new THREE.Vector3(3.8, baseY, entryZ),
+              new THREE.Vector3(-0.7, baseY, targetZ),
+              new THREE.Vector3(3.8, baseY, entryZ),
+              new THREE.Vector3(entryX, baseY, entryZ)
+            ],
+            wpIdx: 0,
+            pos: new THREE.Vector3(entryX, baseY, entryZ),
+            buyTimer: 0,
+            speed: 2.4 + s * 0.4,
+            phase: idx * 1.3 + fl * 1.9 + s * 2.7
+          });
+        }
+      }
+
+      outdoorScene.add(mallGroup);
+
+      mallDoors.push({
+        stationIdx: idx,
+        doorPos: new THREE.Vector3(mallX + frontX + 0.3, st.pos.y, mallZ)
+      });
+    }
+
+    // Mây trôi & đỉnh núi xa hùng vĩ
+    const clouds = [];
+    for (let c = 0; c < 48; c++) {
+      const cg = new THREE.Group();
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(8, 2.5, 4.5), cloudMat);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 3.6), cloudMat);
+      p2.position.set(1.5, 1.0, 0.2);
+      cg.add(p1, p2);
+      cg.position.set((Math.random() - 0.5) * 420, 24 + Math.random() * 135, -20 - Math.random() * 3400);
+      outdoorScene.add(cg);
+      clouds.push({ group: cg, speed: 1.6 + Math.random() * 2.4 });
+    }
+
+    for (let ring = 0; ring < 72; ring++) {
+      const angle = (ring / 72) * Math.PI * 2;
+      const dist = 320 + (ring % 4) * 65;
+      const mh = 130 + (ring % 5) * 38;
+      const mCone = new THREE.Mesh(
+        new THREE.ConeGeometry(72 + (ring % 4) * 15, mh, 6),
+        new THREE.MeshLambertMaterial({ color: ring % 2 === 0 ? 0xf1f5f9 : 0x64748b })
+      );
+      mCone.position.set(Math.cos(angle) * dist, mh / 2 - 25, -1680 + Math.sin(angle) * dist);
+      outdoorScene.add(mCone);
+    }
+
+    const birds = [];
+    for (let b = 0; b < 32; b++) {
+      const bg = new THREE.Group();
+      const wingMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide });
+      const leftWing = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.45), wingMat);
+      leftWing.position.x = -0.55;
+      const rightWing = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.45), wingMat);
+      rightWing.position.x = 0.55;
+      bg.add(leftWing, rightWing);
+      const cx = (b % 2 === 0 ? -1 : 1) * (26 + (b % 5) * 10);
+      const cy = 16 + b * 3.8;
+      const cz = -50 - b * 102;
+      bg.position.set(cx, cy, cz);
+      outdoorScene.add(bg);
+      birds.push({ group: bg, leftWing, rightWing, cx, cy, cz, radius: 9 + (b % 4) * 2.5, speed: 1.1 + (b % 3) * 0.35, angle: b * 0.9 });
+    }
+
+    // DỰNG 9 TRẠM VÀ 5 PHÂN ĐOẠN ĐỊA HÌNH ĐA DẠNG TRÊN MỖI CHẶNG ~260M NỐI LIỀN
+    const challengePoints = [];
+
+    STATIONS.forEach((st, idx) => {
+      buildExpandedStationAndMall(st, idx);
+
+      if (idx < STATIONS.length - 1) {
+        const next = STATIONS[idx + 1];
+        // Nối từ mép bắc của trạm hiện tại (z - 79.5) tới mép nam của trạm kế tiếp (z + 79.5)
+        const pStart = new THREE.Vector3(st.pos.x, st.pos.y, st.pos.z - 79.5);
+        const pEnd = new THREE.Vector3(next.pos.x, next.pos.y, next.pos.z + 79.5);
+        const mix = st.routeMix;
+        const segCount = mix.length;
+
+        for (let seg = 0; seg < segCount; seg++) {
+          const t0 = seg / segCount;
+          const t1 = (seg + 1) / segCount;
+          const a = new THREE.Vector3().lerpVectors(pStart, pEnd, t0);
+          const b = new THREE.Vector3().lerpVectors(pStart, pEnd, t1);
+          const mid = new THREE.Vector3().lerpVectors(a, b, 0.5);
+          const kind = mix[seg];
+
+          if (kind === "forest") {
+            // Phân đoạn rừng thông & cầu gỗ
+            const q1 = new THREE.Vector3().lerpVectors(a, b, 0.35);
+            const q2 = new THREE.Vector3().lerpVectors(a, b, 0.65);
+            addSmoothRamp(a, q1, 6.6, 0x65a30d);
+            addSmoothRamp(q1, q2, 5.4, 0x92400e); // cầu gỗ giữa rừng
+            addSmoothRamp(q2, b, 6.6, 0x65a30d);
+            for (let k = -3; k <= 3; k++) {
+              const zPos = mid.z + k * 7.5;
+              const yEst = THREE.MathUtils.lerp(a.y, b.y, (k + 3) / 6);
+              addTree(mid.x - 8.5 + Math.sin(k) * 2.5, yEst, zPos, 1.2, idx >= 3);
+              addTree(mid.x + 8.5 - Math.cos(k) * 2.5, yEst, zPos + 2, 1.25, idx >= 3);
+            }
+            addSideCreature(mid.x + 5.2, mid.y, mid.z, "monkey");
+          } else if (kind === "river") {
+            // Phân đoạn vượt dòng sông băng & bục đá lớn
+            const bankA = new THREE.Vector3().lerpVectors(a, b, 0.28);
+            const bankB = new THREE.Vector3().lerpVectors(a, b, 0.72);
+            addSmoothRamp(a, bankA, 6.4, 0x84cc16);
+
+            const riverCenter = new THREE.Vector3().lerpVectors(a, b, 0.5);
+            const riverMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(120, 1.4, 26),
+              new THREE.MeshLambertMaterial({ color: 0x0ea5e9 })
+            );
+            riverMesh.position.set(riverCenter.x, riverCenter.y - 1.3, riverCenter.z);
+            outdoorScene.add(riverMesh);
+
+            const st1 = new THREE.Vector3().lerpVectors(a, b, 0.38); st1.y += 0.3;
+            const st2 = new THREE.Vector3().lerpVectors(a, b, 0.50); st2.y += 0.5;
+            const st3 = new THREE.Vector3().lerpVectors(a, b, 0.62); st3.y += 0.7;
+            addFlatGround(st1.x - 1.2, st1.y, st1.z, 6.8, 1.6, 6.2, 0x94a3b8);
+            addFlatGround(st2.x + 1.2, st2.y, st2.z, 6.8, 1.6, 6.2, 0x94a3b8);
+            addFlatGround(st3.x - 0.8, st3.y, st3.z, 6.8, 1.6, 6.2, 0x94a3b8);
+
+            addSmoothRamp(bankB, b, 6.4, 0x84cc16);
+          } else if (kind === "trail") {
+            // Phân đoạn đường mòn quanh co bám sườn núi
+            const bend1 = new THREE.Vector3().lerpVectors(a, b, 0.33);
+            bend1.x += (seg % 2 === 0 ? 7.5 : -7.5);
+            const bend2 = new THREE.Vector3().lerpVectors(a, b, 0.67);
+            bend2.x += (seg % 2 === 0 ? -7.5 : 7.5);
+            addSmoothRamp(a, bend1, 5.8, 0xd97706);
+            addSmoothRamp(bend1, bend2, 5.8, 0xb45309);
+            addSmoothRamp(bend2, b, 5.8, 0xd97706);
+            addRockCluster(bend1.x + 7, bend1.y, bend1.z, 1.5);
+            addRockCluster(bend2.x - 7, bend2.y, bend2.z, 1.5);
+          } else if (kind === "rough") {
+            // Phân đoạn đường đá gồ ghề nhấp nhô lên xuống
+            const hill1 = new THREE.Vector3().lerpVectors(a, b, 0.3); hill1.y += 2.6;
+            const dip = new THREE.Vector3().lerpVectors(a, b, 0.55); dip.y += 0.6;
+            const hill2 = new THREE.Vector3().lerpVectors(a, b, 0.8); hill2.y += 3.0;
+            addSmoothRamp(a, hill1, 6.6, 0x78716c);
+            addSmoothRamp(hill1, dip, 6.6, 0x57534e);
+            addSmoothRamp(dip, hill2, 6.6, 0x78716c);
+            addSmoothRamp(hill2, b, 6.6, 0x57534e);
+            addRockCluster(hill1.x - 7.5, hill1.y - 0.6, hill1.z, 1.5);
+            addRockCluster(hill2.x + 7.5, hill2.y - 0.6, hill2.z, 1.5);
+            addSideCreature(hill1.x - 5.2, hill1.y, hill1.z, "goat");
+          } else {
+            // Phân đoạn leo núi băng tuyết & bệ bật lò xo
+            const iceA = new THREE.Vector3().lerpVectors(a, b, 0.42);
+            const iceB = new THREE.Vector3().lerpVectors(a, b, 0.54); iceB.y += 2.8;
+            addSmoothRamp(a, iceA, 6.8, 0xe0f2fe);
+            addFlatGround(iceB.x, iceB.y, iceB.z, 8.0, 1.8, 8.0, 0xbae6fd);
+            addJumpPad(iceB.x, iceB.y, iceB.z, 18.0);
+            addSmoothRamp(new THREE.Vector3().lerpVectors(a, b, 0.64), b, 6.8, 0xf8fafc);
+          }
+        }
+
+        // 12 đồng Coin rải đều dọc chặng dài
+        for (let c = 1; c <= 12; c++) {
+          const ct = c / 13;
+          addCoin(
+            THREE.MathUtils.lerp(pStart.x, pEnd.x, ct) + (c % 2 === 0 ? 1.8 : -1.8),
+            THREE.MathUtils.lerp(pStart.y, pEnd.y, ct) + 0.9,
+            THREE.MathUtils.lerp(pStart.z, pEnd.z, ct)
+          );
+        }
+
+        // 2 Điểm Thử Thách trên mỗi chặng dài
+        [0.34, 0.68].forEach((qt, qIdx) => {
+          const pMid = new THREE.Vector3().lerpVectors(pStart, pEnd, qt);
+          const orb = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1.15, 0),
+            new THREE.MeshLambertMaterial({ color: 0xa855f7, emissive: 0x581c87 })
+          );
+          orb.position.set(pMid.x + 2.4, pMid.y + 2.6, pMid.z);
+          outdoorScene.add(orb);
+
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(1.4, 1.8, 20),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(pMid.x + 2.4, pMid.y + 0.8, pMid.z);
+          outdoorScene.add(ring);
+
+          challengePoints.push({
+            id: `ch_${idx}_${qIdx}`,
+            pos: new THREE.Vector3(pMid.x + 2.4, pMid.y + 0.8, pMid.z),
+            orb,
+            solved: false,
+            question: (idx + qIdx) % 2 === 0
+              ? SOLAR_QUESTIONS[(idx + qIdx) % SOLAR_QUESTIONS.length]
+              : makeMathQuestion()
+          });
+        });
+      }
+    });
+
+    // 4. NỘI THẤT BÊN TRONG MALL 10 GIAN HÀNG
+    const mallFloor = new THREE.Mesh(
+      new THREE.BoxGeometry(56, 1, 52),
+      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+    );
+    mallFloor.position.set(0, -0.5, 0);
+    mallScene.add(mallFloor);
+
+    const centerWalkway = new THREE.Mesh(
+      new THREE.BoxGeometry(9, 0.08, 46),
+      new THREE.MeshLambertMaterial({ color: 0xbae6fd })
+    );
+    centerWalkway.position.set(0, 0.04, 0);
+    mallScene.add(centerWalkway);
+
+    const mallBackWall = new THREE.Mesh(
+      new THREE.BoxGeometry(56, 7, 1),
+      new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+    );
+    mallBackWall.position.set(0, 3.5, -25.5);
+    mallScene.add(mallBackWall);
+
+    const mallHeaderSign = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 2.2, 0.5),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture("MALL TRẠM", "#0284c7", "#ffffff") })
+    );
+    mallHeaderSign.position.set(0, 5.2, -24.8);
+    mallScene.add(mallHeaderSign);
+
+    const exitDoorFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 1.4, 0.5),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture("CỬA RA SÂN TRẠM", "#dc2626", "#ffffff") })
+    );
+    exitDoorFrame.position.set(0, 4.2, 23.5);
+    mallScene.add(exitDoorFrame);
+
+    const MALL_STALLS_DATA = [
+      {
+        label: "1. Mì Nóng Everest", priceTag: "GIÁ: 4 COIN", title: "🍜 Gian 1: Mì Nóng Everest",
+        color: 0xf97316, npcShirt: 0xffffff,
+        items: [
+          { name: "🍜 Tô Mì Nóng Hổi (+1 Đồ ăn)", desc: "+45 Thể lực, +20 Giữ ấm & thêm 1 phần ăn mang theo", cost: 4, action: () => { stamina = Math.min(100, stamina + 45); warmth = Math.min(100, warmth + 20); foodCount = foodCount + 1; } }
+        ]
+      },
+      {
+        label: "2. Trà Gừng Ấm", priceTag: "GIÁ: 4 COIN", title: "🍵 Gian 2: Trà Gừng & Socola",
+        color: 0xd97706, npcShirt: 0xfef3c7,
+        items: [
+          { name: "🍵 Cốc Trà Gừng Mật Ong (+1 Đồ ăn)", desc: "+45 Giữ ấm, +15 Thích nghi & thêm 1 phần ăn", cost: 4, action: () => { warmth = Math.min(100, warmth + 45); acclim = Math.min(100, acclim + 15); foodCount = foodCount + 1; } }
+        ]
+      },
+      {
+        label: "3. Bánh Bao Momo", priceTag: "GIÁ: 5 COIN", title: "🥟 Gian 3: Bánh Bao Momo",
+        color: 0xea580c, npcShirt: 0xfed7aa,
+        items: [
+          { name: "🥟 Đĩa Bánh Momo Nóng (+2 Đồ ăn)", desc: "+35 Thể lực, +30 Giữ ấm & thêm 2 phần ăn", cost: 5, action: () => { stamina = Math.min(100, stamina + 35); warmth = Math.min(100, warmth + 30); foodCount = foodCount + 2; } }
+        ]
+      },
+      {
+        label: "4. Trạm Củi Đốt", priceTag: "GIÁ: 4 COIN", title: "🪵 Gian 4: Củi Đốt Lửa Trại",
+        color: 0x92400e, npcShirt: 0x78350f,
+        items: [
+          { name: "🪵 Bó Củi Khô (+3 Củi)", desc: "Thêm 3 củi dựng Lều Mông Cổ & đốt lửa ban đêm", cost: 4, action: () => { firewood = firewood + 3; } }
+        ]
+      },
+      {
+        label: "5. Áo Ấm & Túi Ngủ", priceTag: "GIÁ: 6 COIN", title: "🧥 Gian 5: Áo Ấm & Túi Ngủ",
+        color: 0x0284c7, npcShirt: 0x38bdf8,
+        items: [
+          { name: "🧥 Áo Lông Vũ Siêu Ấm", desc: "Hồi đầy 100% Giữ ấm ngay lập tức", cost: 6, action: () => { warmth = 100; } }
+        ]
+      },
+      {
+        label: "6. Bình Thở Oxy", priceTag: "GIÁ: 6 COIN", title: "🫁 Gian 6: Bình Thở & Thích Nghi",
+        color: 0x0d9488, npcShirt: 0x14b8a6,
+        items: [
+          { name: "🫁 Bình Thở Núi Cao", desc: "Hồi đầy 100% Thích nghi độ cao", cost: 6, action: () => { acclim = 100; } }
+        ]
+      },
+      {
+        label: "7. Nước Tăng Lực", priceTag: "GIÁ: 6 COIN", title: "🍎 Gian 7: Trái Cây & Tăng Lực",
+        color: 0x16a34a, npcShirt: 0x4ade80,
+        items: [
+          { name: "🍎 Nước Ép & Táo Tươi (+1 Đồ ăn)", desc: "Hồi đầy 100% Thể lực & thêm 1 phần ăn", cost: 6, action: () => { stamina = 100; foodCount = foodCount + 1; } }
+        ]
+      },
+      {
+        label: "8. Đố Hệ Mặt Trời", priceTag: "THƯỞNG +5 COIN", title: "🪐 Gian 8: Đố Vui Hệ Mặt Trời",
+        color: 0x7c3aed, npcShirt: 0xa855f7,
+        items: [
+          { name: "🪐 Thử Thách Vũ Trụ (+5 Coin)", desc: "Trả lời đúng nhận +5 Coin & hồi sức", cost: 0, action: () => { closeModal("npcModal"); startSpecificQuiz("solar"); } }
+        ]
+      },
+      {
+        label: "9. Đố Toán 100", priceTag: "THƯỞNG +5 COIN", title: "🧮 Gian 9: Đố Vui Toán Phạm Vi 100",
+        color: 0x4f46e5, npcShirt: 0x818cf8,
+        items: [
+          { name: "🧮 Thử Thách Tính Nhẩm (+5 Coin)", desc: "Trả lời đúng nhận +5 Coin & hồi sức", cost: 0, action: () => { closeModal("npcModal"); startSpecificQuiz("math"); } }
+        ]
+      },
+      {
+        label: "10. Quà & Hồi Sức VIP", priceTag: "COMBO 10 COIN", title: "🎁 Gian 10: Quà & Hồi Sức Toàn Phần",
+        color: 0xe11d48, npcShirt: 0xf43f5e,
+        items: [
+          { name: "👑 Combo Hồi Đầy 100% + 2 Đồ Ăn", desc: "Đầy 100% chỉ số & thêm 2 phần ăn mang theo", cost: 10, action: () => { stamina = 100; warmth = 100; acclim = 100; foodCount = foodCount + 2; } },
+          { name: "🪵 Tặng Thêm +2 Củi & +1 Đồ Ăn", desc: "Hỗ trợ nhà leo núi nhí", cost: 0, action: () => { firewood = firewood + 2; foodCount = foodCount + 1; } }
+        ]
+      }
+    ];
+
+    const mallNPCs = [];
+    MALL_STALLS_DATA.forEach((stData, i) => {
+      const isLeft = i < 5;
+      const rowIdx = i % 5;
+      const sx = isLeft ? -13.5 : 13.5;
+      const sz = -17 + rowIdx * 8.2;
+      const faceDir = isLeft ? 1 : -1;
+
+      const stallGroup = new THREE.Group();
+      stallGroup.position.set(sx, 0, sz);
+
+      const counter = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 1.35, 5.4),
+        new THREE.MeshLambertMaterial({ color: stData.color })
+      );
+      counter.position.set(faceDir * 2.2, 0.68, 0);
+      stallGroup.add(counter);
+
+      const counterGoods = createGoodsDisplay(i);
+      counterGoods.position.set(faceDir * 2.2, 1.35, 0);
+      stallGroup.add(counterGoods);
+
+      const backShelf = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 2.7, 5.2),
+        new THREE.MeshLambertMaterial({ color: 0x78350f })
+      );
+      backShelf.position.set(-faceDir * 2.2, 1.35, 0);
+      const shelfRow1 = createGoodsDisplay((i + 1) % 7);
+      shelfRow1.position.set(-faceDir * 2.0, 1.25, 0);
+      const shelfRow2 = createGoodsDisplay((i + 2) % 7);
+      shelfRow2.position.set(-faceDir * 2.0, 2.25, 0);
+      stallGroup.add(backShelf, shelfRow1, shelfRow2);
+
+      const priceSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.85, 3.6),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(stData.priceTag, "#0f172a", "#4ade80", 44) })
+      );
+      priceSign.position.set(faceDir * 3.35, 0.72, 0);
+      stallGroup.add(priceSign);
+
+      const canopy = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 0.35, 5.8),
+        new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+      );
+      canopy.position.set(faceDir * 1.6, 3.6, 0);
+      stallGroup.add(canopy);
+
+      const signMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 1.0, 5.4),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(stData.label, "#0f172a", "#fde047") })
+      );
+      signMesh.position.set(faceDir * 3.1, 4.1, 0);
+      stallGroup.add(signMesh);
+
+      const npcRig = createRobloxRig(stData.npcShirt, 0x1e293b, false);
+      npcRig.group.position.set(0, 0, 0);
+      npcRig.group.rotation.y = isLeft ? -Math.PI / 2 : Math.PI / 2;
+      stallGroup.add(npcRig.group);
+
+      mallScene.add(stallGroup);
+
+      mallNPCs.push({
+        ...stData,
+        interactPos: new THREE.Vector3(sx + faceDir * 4.2, 0, sz)
+      });
+    });
+
+    const insideMallShoppers = [];
+    const walkerColors = [0xec4899, 0x14b8a6, 0xf59e0b, 0x6366f1, 0x22c55e, 0xe11d48, 0x0ea5e9, 0xa855f7];
+    for (let w = 0; w < 8; w++) {
+      const rig = createRobloxRig(walkerColors[w], 0x334155, w % 2 === 0);
+      mallScene.add(rig.group);
+
+      const shopper = {
+        rig,
+        pos: new THREE.Vector3((w % 2 === 0 ? -1.4 : 1.4), 0, 22 - w * 4.5),
+        waypoints: [],
+        wpIdx: 0,
+        buyTimer: 0,
+        speed: 3.0 + (w % 3) * 0.55
+      };
+
+      function assignNewTrip(sp, idxSeed) {
+        const stallIdx = (idxSeed + Math.floor(Math.random() * mallNPCs.length)) % mallNPCs.length;
+        const target = mallNPCs[stallIdx].interactPos;
+        const laneX = target.x < 0 ? -2.0 : 2.0;
+        sp.rig.shoppingBag.visible = false;
+        sp.waypoints = [
+          new THREE.Vector3(laneX, 0, 22.8),
+          new THREE.Vector3(laneX, 0, target.z),
+          new THREE.Vector3(target.x + (target.x < 0 ? -0.6 : 0.6), 0, target.z),
+          new THREE.Vector3(laneX, 0, target.z),
+          new THREE.Vector3(laneX, 0, 22.8)
+        ];
+        sp.wpIdx = 1;
+        sp.pos.copy(sp.waypoints[0]);
+      }
+
+      assignNewTrip(shopper, w);
+      shopper.wpIdx = (w % 4) + 1;
+      shopper.pos.copy(shopper.waypoints[shopper.wpIdx - 1]);
+      if (shopper.wpIdx >= 3) shopper.rig.shoppingBag.visible = true;
+      shopper.assignNewTrip = () => assignNewTrip(shopper, w + 3);
+
+      insideMallShoppers.push(shopper);
+    }
+
+    // 5. NHÂN VẬT BÉ BEAN, BẠN ĐỒNG HÀNH & LỀU MÔNG CỔ DỰNG TRÊN ĐƯỜNG
+    const playerRig = createRobloxRig(0x2563eb, 0x1e293b, true);
+    const player = playerRig.group;
+    player.position.set(0, 2.2, 58);
+    outdoorScene.add(player);
+
+    const outfits = [0x2563eb, 0xdc2626, 0x16a34a, 0x9333ea];
+    let outfitIdx = 0;
+    function cycleOutfit() {
+      outfitIdx = (outfitIdx + 1) % outfits.length;
+      playerRig.shirtMat.color.setHex(outfits[outfitIdx]);
+    }
+
+    const pets = [
+      { name: "Yak", bodyColor: 0x5c4033, headColor: 0x3e2723 },
+      { name: "Chó Tuyết", bodyColor: 0xf8fafc, headColor: 0xe2e8f0 },
+      { name: "Gấu Trúc Đỏ", bodyColor: 0xea580c, headColor: 0x7c2d12 }
+    ];
+    let petIdx = 0;
+    const petGroup = new THREE.Group();
+    const petBodyMat = new THREE.MeshLambertMaterial({ color: pets[0].bodyColor });
+    const petHeadMat = new THREE.MeshLambertMaterial({ color: pets[0].headColor });
+    const petBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.75, 1.3), petBodyMat);
+    petBody.position.y = 0.55;
+    const petHead = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), petHeadMat);
+    petHead.position.set(0, 0.85, -0.75);
+    petGroup.add(petBody, petHead);
+    petGroup.position.set(2.2, 2.2, 58.5);
+    outdoorScene.add(petGroup);
+
+    function cyclePet() {
+      petIdx = (petIdx + 1) % pets.length;
+      petBodyMat.color.setHex(pets[petIdx].bodyColor);
+      petHeadMat.color.setHex(pets[petIdx].headColor);
+      document.getElementById("petLabel").textContent = pets[petIdx].name;
+      setToast(`🐾 Bạn đồng hành: ${pets[petIdx].name} đang đi cùng bạn!`);
+    }
+
+    const pmcList = [];
+    const pmcColors = [0xec4899, 0x14b8a6, 0xf59e0b, 0x6366f1];
+    for (let i = 0; i < STATIONS.length - 1; i++) {
+      const rig = createRobloxRig(pmcColors[i % pmcColors.length], 0x334155, true);
+      rig.group.position.copy(STATIONS[i].pos).add(new THREE.Vector3(-1.8, 0, -2));
+      outdoorScene.add(rig.group);
+      pmcList.push({
+        rig, from: STATIONS[i].pos, to: STATIONS[i + 1].pos,
+        progress: (i * 0.23) % 1, dir: 1, speed: 0.015 + (i % 3) * 0.004
+      });
+    }
+
+    const campGroup = new THREE.Group();
+    const yurtWallMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7, side: THREE.DoubleSide });
+    const yurtTrimMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+    const yurtRoofMat = new THREE.MeshLambertMaterial({ color: 0xf97316, side: THREE.DoubleSide });
+
+    const yurtFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.5, 4.5, 0.16, 28),
+      new THREE.MeshLambertMaterial({ color: 0x92400e })
+    );
+    yurtFloor.position.set(-2.6, 0.08, 0);
+
+    const doorGap = 0.62;
+    const wallArc = Math.PI * 2 - doorGap;
+    const yurtWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.45, 4.45, 2.7, 28, 1, true, doorGap / 2, wallArc),
+      yurtWallMat
+    );
+    yurtWall.position.set(-2.6, 1.4, 0);
+
+    const yurtRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(4.75, 2.2, 28, 1, true),
+      yurtRoofMat
+    );
+    yurtRoof.position.set(-2.6, 3.8, 0);
+
+    const beltTrim = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.52, 4.52, 0.25, 28, 1, true, doorGap / 2, wallArc),
+      yurtTrimMat
+    );
+    beltTrim.position.set(-2.6, 2.65, 0);
+
+    const doorPostL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.6, 0.35), yurtTrimMat);
+    doorPostL.position.set(-2.6 - 1.35, 1.3, 4.2);
+    const doorPostR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.6, 0.35), yurtTrimMat);
+    doorPostR.position.set(-2.6 + 1.35, 1.3, 4.2);
+
+    const mattress = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.35, 4.2),
+      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+    );
+    mattress.position.set(-2.6, 0.32, -0.8);
+
+    const pillow = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 0.28, 0.85),
+      new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+    );
+    pillow.position.set(-2.6, 0.56, -2.3);
+
+    const blanket = new THREE.Mesh(
+      new THREE.BoxGeometry(3.26, 0.14, 2.7),
+      new THREE.MeshLambertMaterial({ color: 0x0284c7 })
+    );
+    blanket.position.set(-2.6, 0.52, -0.1);
+
+    campGroup.add(yurtFloor, yurtWall, yurtRoof, beltTrim, doorPostL, doorPostR, mattress, pillow, blanket);
+
+    const fireGroup = new THREE.Group();
+    fireGroup.position.set(2.8, 0, 2.2);
+    for (let s = 0; s < 8; s++) {
+      const ang = (s / 8) * Math.PI * 2;
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), new THREE.MeshLambertMaterial({ color: 0x64748b }));
+      stone.position.set(Math.cos(ang) * 1.2, 0.18, Math.sin(ang) * 1.2);
+      fireGroup.add(stone);
+    }
+    const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.5, 6), new THREE.MeshLambertMaterial({ color: 0x5c2d0c }));
+    log1.rotation.z = Math.PI / 2; log1.rotation.y = 0.5; log1.position.y = 0.24;
+    const log2 = log1.clone(); log2.rotation.y = -0.6;
+    fireGroup.add(log1, log2);
+
+    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.65, 7), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    flameOuter.position.y = 0.95;
+    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 7), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    flameInner.position.set(0.08, 0.8, 0.05);
+    const flameTip = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.95, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    flameTip.position.set(-0.12, 1.05, -0.05);
+    fireGroup.add(flameOuter, flameInner, flameTip);
+    campGroup.add(fireGroup);
+
+    campGroup.visible = false;
+    outdoorScene.add(campGroup);
+
+    const nightBeast = new THREE.Group();
+    const beastBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.6), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+    beastBody.position.y = 0.7;
+    const beastHead = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.7, 0.8), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+    beastHead.position.set(0, 1.15, -0.85);
+    const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    eye1.position.set(-0.2, 1.22, -1.26);
+    const eye2 = eye1.clone(); eye2.position.x = 0.2;
+    nightBeast.add(beastBody, beastHead, eye1, eye2);
+    nightBeast.visible = false;
+    outdoorScene.add(nightBeast);
+
+    function getSurfaceHeightAt(x, z, curY) {
+      let bestY = -9999;
+      for (const box of groundBoxes) {
+        if (x >= box.minX - 0.35 && x <= box.maxX + 0.35 && z >= box.minZ - 0.35 && z <= box.maxZ + 0.35) {
+          if (box.topY <= curY + 1.2 && box.topY > bestY) bestY = box.topY;
+        }
+      }
+      for (const r of rampSurfaces) {
+        const vx = r.p2.x - r.p1.x;
+        const vz = r.p2.z - r.p1.z;
+        const lenSq = vx * vx + vz * vz;
+        if (lenSq < 0.001) continue;
+        const t = ((x - r.p1.x) * vx + (z - r.p1.z) * vz) / lenSq;
+        if (t >= -0.04 && t <= 1.04) {
+          const clampedT = Math.max(0, Math.min(1, t));
+          const projX = r.p1.x + clampedT * vx;
+          const projZ = r.p1.z + clampedT * vz;
+          if (Math.hypot(x - projX, z - projZ) <= r.halfW) {
+            const rampY = r.p1.y + clampedT * (r.p2.y - r.p1.y);
+            if (rampY <= curY + 1.55 && rampY > bestY) bestY = rampY;
+          }
+        }
+      }
+      return bestY;
+    }
+
+    // 6. CẬP NHẬT HUD & HÀNH ĐỘNG NGƯỜI CHƠI
+    function updateHUD() {
+      const st = STATIONS[currentStationIdx];
+      document.getElementById("hudStation").textContent = inMall
+        ? `🏬 ${st.mallTitle} 3 Tầng • 10 Gian Hàng (${st.alt})`
+        : `📍 ${st.name} (${st.alt})`;
+      document.getElementById("hudTime").textContent = isNight
+        ? `🌙 Ngày ${dayNumber} • Ban đêm (còn ${Math.ceil(phaseTimer)}s)`
+        : (dawnBannerTimer > 0
+            ? `🌅 Ngày ${dayNumber} • Bình minh rực rỡ! (còn ${Math.ceil(phaseTimer)}s)`
+            : `☀️ Ngày ${dayNumber} • Ban ngày (còn ${Math.ceil(phaseTimer)}s)`);
+      document.getElementById("hudWeather").textContent = weatherMode === "clear"
+        ? "🌤️ Thời tiết: Trời quang núi cao"
+        : (weatherMode === "snow" ? "❄️ Thời tiết: Tuyết rơi ngẫu nhiên" : "🌨️ Thời tiết: Mưa tuyết & gió núi");
+      document.getElementById("hudQuest").textContent = inMall
+        ? `🛒 Xem bảng giá từng quầy & gặp NPC mua đồ bằng Coin, hoặc bước ra Cửa Ra Sân Trạm!`
+        : `🎯 Nhiệm vụ: ${st.questText}`;
+
+      document.getElementById("coinCount").textContent = coinTotal;
+      document.getElementById("woodCount").textContent = firewood;
+      document.getElementById("foodCount").textContent = foodCount;
+      document.getElementById("btnFoodNum").textContent = foodCount;
+
+      const setBar = (barId, txtId, val) => {
+        val = Math.max(0, Math.min(100, val));
+        const b = document.getElementById(barId);
+        b.style.width = val + "%";
+        b.style.background = val > 50 ? "#22c55e" : (val > 25 ? "#f59e0b" : "#ef4444");
+        document.getElementById(txtId).textContent = Math.round(val) + "%";
+      };
+      setBar("barStam", "txtStam", stamina);
+      setBar("barWarm", "txtWarm", warmth);
+      setBar("barAccl", "txtAccl", acclim);
+    }
+
+    function eatRation() {
+      if (foodCount <= 0) {
+        setToast("🍜 Hết đồ ăn mang theo! Ghé trạm dừng bấm 'Tiếp tế trạm' hoặc vào Mall mua thêm!");
+        return;
+      }
+      foodCount -= 1;
+      stamina = Math.min(100, stamina + 42);
+      warmth = Math.min(100, warmth + 32);
+      acclim = Math.min(100, acclim + 18);
+      updateHUD();
+      setToast("🍜 Bé Bean vừa ăn đồ mang theo: +42 Thể lực & +32 Giữ ấm!");
+    }
+
+    function toggleCampfire() {
+      if (inMall) {
+        setToast("🏬 Đang ở trong Mall, hãy ra sân trạm rộng để dựng Lều Mông Cổ!");
+        return;
+      }
+      if (campActive) {
+        sleepingInTent = false;
+        player.rotation.x = 0;
+        campActive = false;
+        campGroup.visible = false;
+        document.getElementById("btnSleep").style.display = "none";
+        document.getElementById("btnSleep").textContent = "🛌 Nằm nệm trong lều";
+        setToast("⛺ Đã thu Lều Mông Cổ, tiếp tục hành trình!");
+        return;
+      }
+      if (firewood <= 0) {
+        setToast("🪵 Hết củi rồi! Bấm 'Tiếp tế trạm' hoặc vào Mall mua củi nhé!");
+        return;
+      }
+      firewood -= 1;
+      campActive = true;
+      campGroup.visible = true;
+      campGroup.position.set(player.position.x + 1.5, player.position.y, player.position.z - 4.8);
+      document.getElementById("btnSleep").style.display = "flex";
+      updateHUD();
+      setToast("🔥 Đã dựng Lều Mông Cổ & đốt lửa! Hãy ăn uống rồi bấm 'Nằm nệm trong lều' nghỉ ngơi!");
+    }
+
+    function toggleSleepInTent() {
+      if (!campActive) return;
+      sleepingInTent = !sleepingInTent;
+      if (sleepingInTent) {
+        player.position.set(campGroup.position.x - 2.6, campGroup.position.y + 0.72, campGroup.position.z - 1.2);
+        player.rotation.x = Math.PI / 2;
+        player.rotation.y = 0;
+        velY = 0;
+        document.getElementById("btnSleep").textContent = "🚶 Dậy ra khỏi lều";
+        setToast("🛌 Bé Bean đang ngủ nệm ấm áp bên trong Lều Mông Cổ chờ Mặt Trời mọc!");
+      } else {
+        player.rotation.x = 0;
+        player.position.set(campGroup.position.x - 2.6, campGroup.position.y, campGroup.position.z + 5.2);
+        document.getElementById("btnSleep").textContent = "🛌 Nằm nệm trong lều";
+        setToast("☀️ Bé Bean đã thức dậy và sẵn sàng đi tiếp!");
+      }
+    }
+
+    function enterStationMall(stationIdxOverride) {
+      const targetIdx = typeof stationIdxOverride === "number" ? stationIdxOverride : currentStationIdx;
+      const st = STATIONS[targetIdx];
+      currentStationIdx = targetIdx;
+      sleepingInTent = false;
+      player.rotation.x = 0;
+      savedOutdoorPos = new THREE.Vector3(st.pos.x - 22.0, st.pos.y, st.pos.z - 6);
+      outdoorScene.remove(player);
+      mallScene.add(player);
+      activeScene = mallScene;
+      inMall = true;
+      mallPortalCooldown = 1.2;
+
+      mallHeaderSign.material.map = makeSignTexture(`${st.mallTitle.toUpperCase()} 3 TẦNG • 10 GIAN HÀNG`, "#0284c7", "#ffffff");
+      mallHeaderSign.material.needsUpdate = true;
+
+      player.position.set(0, 0, 20.5);
+      player.rotation.y = 0;
+      velY = 0;
+      camYaw = 0;
+      document.getElementById("btnSleep").style.display = "none";
+      updateHUD();
+      setToast(`🏬 Chào mừng vào ${st.mallTitle}! Mọi người đang vào quầy mua hàng nhộn nhịp!`);
+    }
+
+    function exitStationMall() {
+      if (!inMall) return;
+      mallScene.remove(player);
+      outdoorScene.add(player);
+      activeScene = outdoorScene;
+      inMall = false;
+      mallPortalCooldown = 1.5;
+      activeNPC = null;
+      document.getElementById("btnTalkNPC").style.display = "none";
+      if (savedOutdoorPos) {
+        player.position.copy(savedOutdoorPos);
+      } else {
+        const st = STATIONS[currentStationIdx];
+        player.position.set(st.pos.x - 22.0, st.pos.y, st.pos.z - 6);
+      }
+      velY = 0;
+      updateHUD();
+      setToast("⛰️ Đã bước ra khu trạm dừng rộng lớn, tiếp tục hành trình!");
+    }
+
+    function openNPCModal() {
+      if (!activeNPC) return;
+      const st = STATIONS[currentStationIdx];
+      document.getElementById("npcTitle").textContent = `${activeNPC.title} • ${st.mallTitle}`;
+      document.getElementById("npcSub").textContent = `Coin: 🪙 ${coinTotal} • Củi: 🪵 ${firewood} • Đồ ăn: 🍜 ${foodCount}`;
+      const list = document.getElementById("npcStallList");
+      list.innerHTML = "";
+
+      activeNPC.items.forEach((it) => {
+        const row = document.createElement("div");
+        row.className = "stall-item";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:800; font-size:0.88rem;">${it.name}</div>
+            <div style="font-size:0.76rem; color:#475569;">${it.desc}</div>
+          </div>
+          <button class="buy-btn">${it.cost > 0 ? `🪙 ${it.cost} Đổi` : "Nhận / Chơi"}</button>
+        `;
+        row.querySelector("button").onclick = () => {
+          if (coinTotal < it.cost) {
+            setToast("🪙 Chưa đủ Coin! Hãy ghé Gian 8 hoặc Gian 9 giải đố nhận thêm Coin nhé!");
+            return;
+          }
+          coinTotal -= it.cost;
+          it.action();
+          playerRig.shoppingBag.visible = true;
+          updateHUD();
+          document.getElementById("npcSub").textContent = `Coin: 🪙 ${coinTotal} • Củi: 🪵 ${firewood} • Đồ ăn: 🍜 ${foodCount}`;
+          if (it.cost > 0) setToast(`✅ Đã mua/đổi ${it.name}!`);
+        };
+        list.appendChild(row);
+      });
+
+      document.getElementById("npcModal").style.display = "flex";
+    }
+
+    function claimSupply() {
+      if (inMall) {
+        stamina = 100; warmth = 100; acclim = 100;
+        firewood = Math.max(firewood + 3, 6);
+        foodCount = Math.max(foodCount + 3, 5);
+        updateHUD();
+        setToast("✅ Quầy hỗ trợ trong Mall hồi đầy chỉ số & cấp thêm củi + đồ ăn miễn phí!");
+        return;
+      }
+      const st = STATIONS[currentStationIdx];
+      if (Math.abs(player.position.x - st.pos.x) > 88 || Math.abs(player.position.z - st.pos.z) > 78) {
+        setToast("🏕️ Hãy ở trong khu trạm dừng rộng để nhận tiếp tế củi & đồ ăn miễn phí!");
+        return;
+      }
+      stamina = 100; warmth = 100; acclim = 100;
+      firewood = Math.max(firewood + 3, 6);
+      foodCount = Math.max(foodCount + 3, 5);
+      updateHUD();
+      setToast(`✅ Tiếp tế miễn phí tại ${st.name}: Hồi đầy chỉ số & bổ sung củi + đồ ăn mang theo!`);
+    }
+
+    function rescueToStation() {
+      if (inMall) exitStationMall();
+      const st = STATIONS[currentStationIdx];
+      sleepingInTent = false;
+      player.rotation.x = 0;
+      player.position.set(st.pos.x, st.pos.y + 1, st.pos.z + 20);
+      velY = 0;
+      campActive = false;
+      campGroup.visible = false;
+      document.getElementById("btnSleep").style.display = "none";
+      stamina = Math.max(stamina, 85);
+      warmth = Math.max(warmth, 85);
+      acclim = Math.max(acclim, 85);
+      updateHUD();
+      setToast(`🚁 Trực thăng đưa bạn về an toàn tại ${st.name}!`);
+    }
+
+    function startSpecificQuiz(kind) {
+      activeChallenge = {
+        question: kind === "solar"
+          ? SOLAR_QUESTIONS[Math.floor(Math.random() * SOLAR_QUESTIONS.length)]
+          : makeMathQuestion(),
+        orb: null,
+        solved: false
+      };
+      openChallengeModal();
+    }
+
+    function openChallengeModal() {
+      if (!activeChallenge) return;
+      const qObj = activeChallenge.question;
+      document.getElementById("chTitle").textContent = `${qObj.type} • Thử Thách`;
+      document.getElementById("chQuestion").textContent = qObj.q;
+      document.getElementById("chFeedback").textContent = "";
+      const optBox = document.getElementById("chOptions");
+      optBox.innerHTML = "";
+
+      qObj.opts.forEach((optText, i) => {
+        const btn = document.createElement("button");
+        btn.className = "opt-btn";
+        btn.textContent = `${["A", "B", "C"][i]}. ${optText}`;
+        btn.onclick = () => {
+          if (i === qObj.ans) {
+            activeChallenge.solved = true;
+            if (activeChallenge.orb) activeChallenge.orb.material.color.setHex(0x22c55e);
+            stamina = Math.min(100, stamina + 30);
+            warmth = Math.min(100, warmth + 25);
+            acclim = Math.min(100, acclim + 25);
+            coinTotal += 5;
+            updateHUD();
+            document.getElementById("chFeedback").style.color = "#16a34a";
+            document.getElementById("chFeedback").textContent = "🎉 Chính xác! Bé Bean giỏi quá! (+5 Coin & hồi sức)";
+            setTimeout(() => closeModal("challengeModal"), 1000);
+          } else {
+            document.getElementById("chFeedback").style.color = "#dc2626";
+            document.getElementById("chFeedback").textContent = "😄 Chưa đúng rồi, thử tính/nghĩ lại một chút nhé!";
+          }
+        };
+        optBox.appendChild(btn);
+      });
+
+      document.getElementById("challengeModal").style.display = "flex";
+    }
+
+    function openBadges() {
+      const grid = document.getElementById("badgeGrid");
+      grid.innerHTML = "";
+      document.getElementById("badgeSummary").textContent =
+        `Ngày ${dayNumber} • Đã đạt ${unlockedBadges.length}/${ALL_BADGES.length} huy hiệu & ${coinTotal} Coin!`;
+
+      ALL_BADGES.forEach((b) => {
+        const ok = unlockedBadges.includes(b.id);
+        const div = document.createElement("div");
+        div.className = "badge-card" + (ok ? " unlocked" : "");
+        div.innerHTML = `
+          <div class="badge-icon">${ok ? b.icon : "🔒"}</div>
+          <div class="badge-name">${b.title}</div>
+          <div class="badge-desc">${ok ? b.desc : "Hoàn thành chặng để mở khóa"}</div>
+        `;
+        grid.appendChild(div);
+      });
+      document.getElementById("badgeModal").style.display = "flex";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).style.display = "none";
+    }
+
+    // 7. ĐIỀU KHIỂN JOYSTICK, PHÍM & CAMERA
+    let joyVec = { x: 0, y: 0 };
+    let isSprinting = false;
+    let velY = 0;
+    let onGround = false;
+    let camYaw = 0;
+    let camPitch = 0.32;
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Space" && onGround && !sleepingInTent) { velY = 12.5; onGround = false; }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    const btnJump = document.getElementById("btnJump");
+    btnJump.addEventListener("touchstart", (e) => { e.preventDefault(); if (onGround && !sleepingInTent) { velY = 12.5; onGround = false; } });
+    btnJump.addEventListener("mousedown", () => { if (onGround && !sleepingInTent) { velY = 12.5; onGround = false; } });
+
+    const btnSprint = document.getElementById("btnSprint");
+    btnSprint.addEventListener("touchstart", (e) => { e.preventDefault(); isSprinting = true; });
+    btnSprint.addEventListener("touchend", () => { isSprinting = false; });
+    btnSprint.addEventListener("mousedown", () => { isSprinting = true; });
+    btnSprint.addEventListener("mouseup", () => { isSprinting = false; });
+
+    const joyZone = document.getElementById("joyZone");
+    const joyKnob = document.getElementById("joyKnob");
+    let joyTouchId = null;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx, dy = clientY - cy;
+      const maxR = 35;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    }
+
+    joyZone.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    });
+    joyZone.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+    });
+    const resetJoy = () => { joyTouchId = null; joyVec = { x: 0, y: 0 }; joyKnob.style.transform = "translate(0px, 0px)"; };
+    joyZone.addEventListener("touchend", resetJoy);
+    joyZone.addEventListener("touchcancel", resetJoy);
+
+    let camTouchId = null, lastLookX = 0, lastLookY = 0, mouseDragging = false;
+    canvas.addEventListener("touchstart", (e) => {
+      for (const t of e.changedTouches) {
+        if (camTouchId === null) { camTouchId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY; }
+      }
+    });
+    canvas.addEventListener("touchmove", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === camTouchId) {
+          camYaw -= (t.clientX - lastLookX) * 0.007;
+          camPitch = Math.max(0.08, Math.min(1.1, camPitch + (t.clientY - lastLookY) * 0.005));
+          lastLookX = t.clientX; lastLookY = t.clientY;
+        }
+      }
+    });
+    canvas.addEventListener("touchend", (e) => {
+      for (const t of e.changedTouches) if (t.identifier === camTouchId) camTouchId = null;
+    });
+
+    canvas.addEventListener("mousedown", (e) => { mouseDragging = true; lastLookX = e.clientX; lastLookY = e.clientY; });
+    window.addEventListener("mouseup", () => { mouseDragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!mouseDragging) return;
+      camYaw -= (e.clientX - lastLookX) * 0.006;
+      camPitch = Math.max(0.08, Math.min(1.1, camPitch + (e.clientY - lastLookY) * 0.004));
+      lastLookX = e.clientX; lastLookY = e.clientY;
+    });
+
+    function updateShopperRoutine(sp, dt, elapsed, phaseSeed, onResetTrip) {
+      if (sp.buyTimer > 0) {
+        sp.buyTimer -= dt;
+        sp.rig.leftLeg.rotation.x = 0;
+        sp.rig.rightLeg.rotation.x = 0;
+        sp.rig.rightArm.rotation.x = -0.85 + Math.sin(elapsed * 10 + phaseSeed) * 0.25;
+        sp.rig.leftArm.rotation.x = 0;
+        if (sp.buyTimer <= 0) sp.rig.shoppingBag.visible = true;
+        return;
+      }
+
+      const target = sp.waypoints[sp.wpIdx];
+      const dx = target.x - sp.pos.x;
+      const dz = target.z - sp.pos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist < 0.25) {
+        if (sp.wpIdx === 2) {
+          sp.buyTimer = 2.2;
+          sp.rig.group.rotation.y = sp.faceQuayYaw || (dx < 0 ? Math.PI / 2 : -Math.PI / 2);
+        }
+        sp.wpIdx += 1;
+        if (sp.wpIdx >= sp.waypoints.length) {
+          sp.wpIdx = 0;
+          sp.pos.copy(sp.waypoints[0]);
+          sp.rig.shoppingBag.visible = false;
+          if (onResetTrip) onResetTrip();
+        }
+      } else {
+        const vx = (dx / dist) * sp.speed * dt;
+        const vz = (dz / dist) * sp.speed * dt;
+        sp.pos.x += vx;
+        sp.pos.z += vz;
+        sp.rig.group.position.copy(sp.pos);
+        sp.rig.group.rotation.y = Math.atan2(-vx, -vz);
+
+        const wt = elapsed * 9 + phaseSeed;
+        sp.rig.leftLeg.rotation.x = Math.sin(wt) * 0.55;
+        sp.rig.rightLeg.rotation.x = -Math.sin(wt) * 0.55;
+        sp.rig.leftArm.rotation.x = -Math.sin(wt) * 0.45;
+        sp.rig.rightArm.rotation.x = sp.rig.shoppingBag.visible ? -0.35 : Math.sin(wt) * 0.45;
+      }
+    }
+
+    // 8. VÒNG LẶP CHÍNH
+    const clock = new THREE.Clock();
+    let walkTime = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      if (mallPortalCooldown > 0) mallPortalCooldown -= dt;
+      if (dawnBannerTimer > 0) dawnBannerTimer -= dt;
+
+      // Chu kỳ Ngày / Đêm & Hiệu ứng Mặt Trời Mọc Bình Minh
+      phaseTimer -= dt;
+      if (phaseTimer <= 0) {
+        if (!isNight) {
+          isNight = true;
+          phaseTimer = NIGHT_DURATION;
+          setToast(`🌙 Đêm ngày ${dayNumber} buông xuống! Dựng Lều Mông Cổ, ăn uống & ngủ nghỉ nhé!`);
+        } else {
+          isNight = false;
+          dayNumber += 1;
+          phaseTimer = DAY_DURATION;
+          dawnBannerTimer = 8.5;
+          sleepingInTent = false;
+          player.rotation.x = 0;
+          campActive = false;
+          campGroup.visible = false;
+          nightBeast.visible = false;
+          document.getElementById("btnSleep").style.display = "none";
+          document.getElementById("btnSleep").textContent = "🛌 Nằm nệm trong lều";
+          document.getElementById("dawnText").textContent = `🌅 BÌNH MINH NGÀY ${dayNumber} • MẶT TRỜI MỌC RỰC RỠ!`;
+          setToast(`🌅 MẶT TRỜI MỌC • BÌNH MINH NGÀY ${dayNumber}! Nắng vàng rực rỡ, cùng đi tiếp nào!`);
+        }
+      }
+
+      const dawnOverlay = document.getElementById("dawnOverlay");
+      dawnOverlay.style.opacity = (!inMall && !isNight && dawnBannerTimer > 0)
+        ? String(Math.min(1, dawnBannerTimer / 2.5))
+        : "0";
+
+      // Quỹ đạo Mặt Trời từ chân trời mọc lên cao giữa trưa rồi lặn dần
+      const dayProgress = isNight ? 0 : Math.max(0, Math.min(1, 1 - phaseTimer / DAY_DURATION));
+      const sunY = isNight ? -25 : (-4 + Math.sin(dayProgress * Math.PI) * 115);
+      const sunX = 140 - dayProgress * 280;
+      sunGroup.position.set(player.position.x + sunX, player.position.y + sunY, player.position.z - 250);
+      sunGroup.visible = !isNight;
+      const sunPulse = 1 + Math.sin(elapsed * 3) * 0.05;
+      sunHalo1.scale.set(sunPulse, sunPulse, sunPulse);
+
+      weatherTimer -= dt;
+      if (weatherTimer <= 0) rollRandomWeather();
+
+      if (campActive) {
+        const flicker = 1 + Math.sin(elapsed * 18) * 0.14;
+        flameOuter.scale.set(flicker, 1 + Math.cos(elapsed * 15) * 0.18, flicker);
+        flameInner.scale.set(1.1 - Math.sin(elapsed * 21) * 0.12, 1 + Math.sin(elapsed * 19) * 0.2, 1.1);
+        flameTip.position.x = -0.1 + Math.sin(elapsed * 14) * 0.12;
+        if (sleepingInTent) {
+          stamina = Math.min(100, stamina + 14 * dt);
+          warmth = Math.min(100, warmth + 16 * dt);
+          acclim = Math.min(100, acclim + 8 * dt);
+        }
+      }
+
+      let inputX = joyVec.x, inputZ = joyVec.y;
+      if (keys["KeyA"] || keys["ArrowLeft"]) inputX -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) inputX += 1;
+      if (keys["KeyW"] || keys["ArrowUp"]) inputZ -= 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) inputZ += 1;
+
+      const sprintActive = isSprinting || keys["ShiftLeft"] || keys["ShiftRight"];
+      const moving = !sleepingInTent && Math.hypot(inputX, inputZ) > 0.08;
+      const speed = (sprintActive && stamina > 5 ? 14 : 9);
+
+      if (moving) {
+        const len = Math.hypot(inputX, inputZ);
+        const nx = inputX / len, nz = inputZ / len;
+        const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+        const moveX = nx * cos + nz * sin;
+        const moveZ = nz * cos - nx * sin;
+
+        player.position.x += moveX * speed * dt;
+        player.position.z += moveZ * speed * dt;
+        player.rotation.y = Math.atan2(-moveX, -moveZ);
+
+        walkTime += dt * (sprintActive ? 14 : 9.5);
+        playerRig.leftLeg.rotation.x = Math.sin(walkTime) * 0.65;
+        playerRig.rightLeg.rotation.x = -Math.sin(walkTime) * 0.65;
+        playerRig.leftArm.rotation.x = -Math.sin(walkTime) * 0.55;
+        playerRig.rightArm.rotation.x = Math.sin(walkTime) * 0.55;
+
+        stamina = Math.max(0, stamina - (sprintActive ? 3.8 : 0.6) * dt);
+      } else {
+        playerRig.leftLeg.rotation.x = 0;
+        playerRig.rightLeg.rotation.x = 0;
+        playerRig.leftArm.rotation.x = 0;
+        playerRig.rightArm.rotation.x = 0;
+        if (!sleepingInTent) stamina = Math.min(100, stamina + (campActive ? 8 : 4) * dt);
+      }
+
+      if (inMall) {
+        player.position.x = Math.max(-10.5, Math.min(10.5, player.position.x));
+        player.position.z = Math.max(-22.5, Math.min(24.0, player.position.z));
+        player.position.y = 0;
+        onGround = true;
+
+        insideMallShoppers.forEach((sp, idx) => {
+          sp.faceQuayYaw = sp.waypoints[2].x < 0 ? Math.PI / 2 : -Math.PI / 2;
+          updateShopperRoutine(sp, dt, elapsed, idx * 1.7, sp.assignNewTrip);
+        });
+
+        if (mallPortalCooldown <= 0 && player.position.z > 23.2 && Math.abs(player.position.x) < 4.5) {
+          exitStationMall();
+        } else {
+          let nearNPC = null;
+          mallNPCs.forEach((npc) => {
+            if (player.position.distanceTo(npc.interactPos) < 3.6) nearNPC = npc;
+          });
+          activeNPC = nearNPC;
+          document.getElementById("btnTalkNPC").style.display = nearNPC ? "flex" : "none";
+        }
+      } else {
+        velY -= 25 * dt;
+        player.position.y += velY * dt;
+        onGround = false;
+
+        const groundY = getSurfaceHeightAt(player.position.x, player.position.z, player.position.y);
+        if (groundY > -9000 && player.position.y <= groundY && player.position.y >= groundY - 1.8 && velY <= 0) {
+          player.position.y = groundY;
+          velY = 0;
+          onGround = true;
+        }
+
+        if (mallPortalCooldown <= 0 && !sleepingInTent) {
+          for (const md of mallDoors) {
+            if (player.position.distanceTo(md.doorPos) < 2.8) {
+              enterStationMall(md.stationIdx);
+              break;
+            }
+          }
+        }
+
+        outdoorMallShoppers.forEach((sp) => {
+          sp.faceQuayYaw = Math.PI / 2;
+          updateShopperRoutine(sp, dt, elapsed, sp.phase, null);
+        });
+
+        stationCampNPCs.forEach((npcObj) => {
+          if (npcObj.roam) {
+            const rx = npcObj.homeX + Math.sin(elapsed * 0.9 + npcObj.phase) * 3.8;
+            const rz = npcObj.homeZ + Math.cos(elapsed * 0.8 + npcObj.phase) * 3.0;
+            npcObj.rig.group.position.set(rx, npcObj.baseY, rz);
+            npcObj.rig.group.rotation.y = Math.cos(elapsed * 0.9 + npcObj.phase) > 0 ? Math.PI / 2 : -Math.PI / 2;
+            npcObj.rig.leftLeg.rotation.x = Math.sin(elapsed * 7 + npcObj.phase) * 0.45;
+            npcObj.rig.rightLeg.rotation.x = -Math.sin(elapsed * 7 + npcObj.phase) * 0.45;
+          } else {
+            npcObj.rig.group.position.set(npcObj.homeX, npcObj.baseY, npcObj.homeZ);
+            npcObj.rig.leftLeg.rotation.x = 0;
+            npcObj.rig.rightLeg.rotation.x = 0;
+          }
+        });
+
+        jumpPads.forEach((pad) => {
+          if (!sleepingInTent && player.position.distanceTo(pad.pos) < 1.65 && velY <= 2) {
+            velY = pad.boostY;
+            onGround = false;
+            setToast("🍄 Bệ bật! Bật vọt lên cao!");
+          }
+        });
+
+        coins.forEach((c) => {
+          if (c.collected) return;
+          c.mesh.rotation.y += 3.2 * dt;
+          c.mesh.position.y = c.baseY + Math.sin(elapsed * 4 + c.baseY) * 0.15;
+          if (!sleepingInTent && player.position.distanceTo(c.mesh.position) < 1.75) {
+            c.collected = true;
+            c.mesh.visible = false;
+            coinTotal += 1;
+            stamina = Math.min(100, stamina + 4);
+          }
+        });
+
+        if (player.position.y < STATIONS[currentStationIdx].pos.y - 24) {
+          rescueToStation();
+        }
+
+        if (snowPoints.visible) {
+          snowPoints.position.set(player.position.x, player.position.y - 4, player.position.z);
+          const posAttr = snowGeo.getAttribute("position");
+          const fallMult = weatherMode === "sleet" ? 2.4 : 1.0;
+          const windX = weatherMode === "sleet" ? 4.5 : 1.4;
+          for (let i = 0; i < SNOW_COUNT; i++) {
+            let py = posAttr.getY(i) - snowSpeeds[i] * fallMult * dt;
+            let px = posAttr.getX(i) + Math.sin(elapsed * 2 + i) * windX * dt;
+            if (py < -4) py = 28;
+            if (px > 40) px = -40;
+            if (px < -40) px = 40;
+            posAttr.setXY(i, px, py);
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        if (isNight) {
+          nightBeast.visible = true;
+          const guardDist = campActive ? 9.5 : 3.2;
+          const angle = elapsed * 1.1;
+          const bx = player.position.x + Math.cos(angle) * guardDist;
+          const bz = player.position.z + Math.sin(angle) * guardDist;
+          const by = getSurfaceHeightAt(bx, bz, player.position.y + 2);
+          nightBeast.position.set(bx, by > -9000 ? by : player.position.y, bz);
+          nightBeast.lookAt(player.position.x, nightBeast.position.y, player.position.z);
+
+          if (!campActive) {
+            stamina = Math.max(0, stamina - 2.4 * dt);
+            warmth = Math.max(0, warmth - 2.3 * dt);
+          } else {
+            warmth = Math.min(100, warmth + 7 * dt);
+          }
+        } else {
+          nightBeast.visible = false;
+        }
+
+        if (isNight) {
+          outdoorScene.background.setHex(0x0f172a);
+          outdoorScene.fog.color.setHex(0x0f172a);
+          outHemi.intensity = 0.42;
+          outSun.intensity = 0.25;
+          outTorch.intensity = campActive ? 3.2 : 1.2;
+        } else if (dawnBannerTimer > 0) {
+          outdoorScene.background.setHex(0xfdba74);
+          outdoorScene.fog.color.setHex(0xfed7aa);
+          outHemi.intensity = 1.5;
+          outSun.intensity = 1.45;
+          outTorch.intensity = 0.4;
+        } else {
+          const skyHex = weatherMode !== "clear" ? 0x94a3b8 : (currentStationIdx >= 6 ? 0x38bdf8 : 0x7dd3fc);
+          outdoorScene.background.setHex(skyHex);
+          outdoorScene.fog.color.setHex(0xdbeafe);
+          outHemi.intensity = 1.25;
+          outSun.intensity = 1.25;
+          outTorch.intensity = campActive ? 1.6 : 0.2;
+        }
+        outTorch.position.set(campActive ? campGroup.position.x + 2.8 : player.position.x, player.position.y + 2.4, player.position.z);
+
+        const targetPetPos = new THREE.Vector3(
+          player.position.x + Math.sin(player.rotation.y + 0.6) * 2.1,
+          player.position.y,
+          player.position.z + Math.cos(player.rotation.y + 0.6) * 2.1
+        );
+        petGroup.position.lerp(targetPetPos, 0.08);
+        petGroup.lookAt(player.position.x, petGroup.position.y, player.position.z);
+
+        pmcList.forEach((pmc, idx) => {
+          pmc.progress += pmc.speed * pmc.dir * dt;
+          if (pmc.progress >= 1) { pmc.progress = 1; pmc.dir = -1; }
+          if (pmc.progress <= 0) { pmc.progress = 0; pmc.dir = 1; }
+
+          const pos = new THREE.Vector3().lerpVectors(pmc.from, pmc.to, pmc.progress);
+          pos.x += (idx % 2 === 0 ? -1.6 : 1.6);
+          const surfaceY = getSurfaceHeightAt(pos.x, pos.z, pos.y + 4);
+          if (surfaceY > -9000) pos.y = surfaceY;
+          pmc.rig.group.position.copy(pos);
+          pmc.rig.group.rotation.y = pmc.dir > 0 ? 0 : Math.PI;
+
+          const t = elapsed * 8 + idx;
+          pmc.rig.leftLeg.rotation.x = Math.sin(t) * 0.5;
+          pmc.rig.rightLeg.rotation.x = -Math.sin(t) * 0.5;
+        });
+
+        clouds.forEach((c) => {
+          c.group.position.x += c.speed * dt;
+          if (c.group.position.x > 210) c.group.position.x = -210;
+        });
+
+        birds.forEach((b) => {
+          b.angle += b.speed * dt;
+          b.group.position.x = b.cx + Math.cos(b.angle) * b.radius;
+          b.group.position.z = b.cz + Math.sin(b.angle) * b.radius;
+          b.group.rotation.y = -b.angle;
+          const flap = Math.sin(elapsed * 12 + b.angle * 2) * 0.55;
+          b.leftWing.rotation.z = flap;
+          b.rightWing.rotation.z = -flap;
+        });
+
+        sideCreatures.forEach((sc) => {
+          const hop = Math.abs(Math.sin(elapsed * 3.2 + sc.phase)) * (sc.kind === "monkey" ? 0.45 : 0.18);
+          sc.group.position.y = sc.baseY + hop;
+        });
+
+        let nearCh = null;
+        challengePoints.forEach((ch) => {
+          ch.orb.rotation.y += 1.8 * dt;
+          if (!ch.solved && player.position.distanceTo(ch.pos) < 5.0) nearCh = ch;
+        });
+        const chBtn = document.getElementById("btnChallenge");
+        if (nearCh) { activeChallenge = nearCh; chBtn.style.display = "flex"; }
+        else { activeChallenge = null; chBtn.style.display = "none"; }
+
+        STATIONS.forEach((st, idx) => {
+          if (Math.abs(player.position.x - st.pos.x) < 88 && Math.abs(player.position.z - st.pos.z) < 78 && idx !== currentStationIdx) {
+            currentStationIdx = idx;
+            if (idx > highestStationReached) {
+              highestStationReached = idx;
+              if (st.rewardBadge) unlockBadge(st.rewardBadge);
+              else setToast(`🏛️ Chào mừng tới trạm ${st.name} mở rộng 10x! Khu lều NPC & Mall 3 tầng sẵn sàng tiếp tế!`);
+            } else {
+              setToast(`📍 Đã tới ${st.name} (${st.alt})!`);
+            }
+          }
+        });
+
+        const yakBonus = pets[petIdx].name === "Yak" ? 0.55 : 1.0;
+        if (!campActive) {
+          if (weatherMode !== "clear") warmth = Math.max(0, warmth - (weatherMode === "sleet" ? 1.0 : 0.65) * yakBonus * dt);
+          else if (currentStationIdx >= 3) warmth = Math.max(0, warmth - 0.3 * yakBonus * dt);
+        }
+        if (currentStationIdx >= 3) acclim = Math.max(0, acclim - 0.25 * dt);
+      }
+
+      const camDist = inMall ? 9.2 : 10.2;
+      camera.position.set(
+        player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+        player.position.y + 2.5 + Math.sin(camPitch) * camDist,
+        player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      );
+      camera.lookAt(player.position.x, player.position.y + 1.5, player.position.z);
+
+      updateHUD();
+      renderer.render(activeScene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    saveBadges();
+    updateHUD();
+    animate();
+  </script>
+</body>
+</html>
