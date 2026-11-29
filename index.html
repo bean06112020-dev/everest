@@ -125,6 +125,7 @@
     .btn-sleep { background: rgba(79, 70, 229, 0.94); display: none; }
     .btn-supply { background: rgba(22, 163, 74, 0.94); }
     .btn-challenge { background: rgba(147, 51, 234, 0.94); display: none; }
+    .btn-gate { background: rgba(225, 29, 72, 0.96); display: none; }
     .btn-heli { background: rgba(220, 38, 38, 0.88); }
 
     .modal-backdrop {
@@ -225,6 +226,7 @@
   </div>
 
   <div class="right-controls">
+    <button class="ctrl-btn btn-pill btn-gate" id="btnGate" onclick="openGateModal()">🚧 Vượt Chốt Chặng</button>
     <button class="ctrl-btn btn-pill btn-shop" id="btnTalkNPC" onclick="openNPCModal()">🧑‍💼 Mua / Đổi đồ NPC</button>
     <button class="ctrl-btn btn-pill btn-challenge" id="btnChallenge" onclick="openChallengeModal()">🪐 Giải thử thách</button>
     <button class="ctrl-btn btn-pill btn-eat" onclick="eatRation()">🍜 Ăn uống (<span id="btnFoodNum">5</span>)</button>
@@ -235,6 +237,17 @@
     <div class="action-row">
       <button class="ctrl-btn" id="btnSprint">⚡ CHẠY</button>
       <button class="ctrl-btn" id="btnJump">⬆️ NHẢY</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="gateModal">
+    <div class="modal-card">
+      <div class="modal-title" id="gateTitle">🚧 Thử Thách Chốt Chặng</div>
+      <div class="modal-sub" id="gateSub"></div>
+      <div style="font-weight:800; font-size:0.94rem; margin-bottom:10px;" id="gateDesc"></div>
+      <div id="gateOptions"></div>
+      <div id="gateFeedback" style="font-size:0.84rem; font-weight:700; margin-top:6px;"></div>
+      <button class="close-btn" onclick="closeModal('gateModal')">Lùi lại chuẩn bị thêm</button>
     </div>
   </div>
 
@@ -296,6 +309,7 @@
     let unlockedBadges = JSON.parse(localStorage.getItem("bean_everest_badges") || "[]");
     let activeChallenge = null;
     let activeNPC = null;
+    let activeGate = null;
 
     const DAY_DURATION = 65;
     const NIGHT_DURATION = 30;
@@ -307,75 +321,85 @@
     let weatherTimer = 15;
 
     // 1. 9 TRẠM EVEREST CÁCH NHAU ~420M (MẤT VÀI NGÀY TRONG GAME ĐỂ ĐI QUA MỖI CHẶNG)
+    // Mỗi chặng có thử thách cuối chặng khác nhau: "quiz" (Câu đố/Coin), "storm" (Bão & Giữ ấm), "bandit" (Cướp đèo), "beast" (Thú dữ)
     const STATIONS = [
       {
         name: "1. Lukla", alt: "~2.860 m",
         mallTitle: "Mall Lukla",
         routeMix: ["forest", "river", "trail", "rough", "forest"],
+        gateType: "quiz",
         pos: new THREE.Vector3(0, 2, 0),
-        questText: "Hành trình ~420m (2–3 ngày) qua rừng thông, sông xanh, đường mòn & đá gồ ghề tới Phakding (2.610 m)!",
+        questText: "Chặng 1 (~420m): Vượt rừng, sông & đường mòn, giải Cổng Câu Đố (hoặc 8 Coin) tới Phakding (2.610 m)!",
         rewardBadge: null
       },
       {
         name: "2. Phakding", alt: "2.610 m",
         mallTitle: "Mall Phakding",
         routeMix: ["river", "trail", "rough", "forest", "river"],
+        gateType: "storm",
         pos: new THREE.Vector3(0, 1, -420),
-        questText: "Vượt sông băng, đường mòn vách núi & đá gồ ghề ~420m lên Namche Bazaar (3.440 m)!",
+        questText: "Chặng 2 (~420m): Vượt đèo gió rét — cần Giữ ấm >= 45% (ăn đồ nóng, dựng lều hoặc 8 Coin) lên Namche (3.440 m)!",
         rewardBadge: { id: "b1", icon: "🥾", title: "Bước Khởi Đầu", desc: "Hoàn thành chặng dài Lukla → Phakding (2.610 m)" }
       },
       {
         name: "3. Namche Bazaar", alt: "3.440 m",
         mallTitle: "Mall Namche Bazaar",
         routeMix: ["rough", "trail", "forest", "river", "rough"],
+        gateType: "bandit",
         pos: new THREE.Vector3(24, 15, -840),
-        questText: "Chặng dài ~420m qua hẻm đá gồ ghề, rừng sương & suối núi tới Tengboche (3.860 m)!",
+        questText: "Chặng 3 (~420m): Cẩn thận cướp núi canh chốt — dùng Thể lực >= 65%, 1 Đồ ăn hoặc 6 Coin để vượt qua tới Tengboche!",
         rewardBadge: { id: "b2", icon: "⛰️", title: "Vượt Dốc Sông Núi", desc: "Chinh phục chặng nhiều ngày lên Namche (3.440 m)" }
       },
       {
         name: "4. Tengboche", alt: "3.860 m",
         mallTitle: "Mall Tengboche",
         routeMix: ["forest", "rough", "river", "trail", "ice"],
+        gateType: "beast",
         pos: new THREE.Vector3(-20, 29, -1260),
-        questText: "Đi xuyên rừng cổ thụ, vượt sông & dốc tuyết đầu mùa ~420m tới Dingboche (4.410 m)!",
+        questText: "Chặng 4 (~420m): Thú dữ gác đèo — cần Thể lực >= 55% & Giữ ấm >= 50% (hoặc dựng Lều/Lửa gần cổng) tới Dingboche!",
         rewardBadge: { id: "b3", icon: "🏯", title: "Thị Trấn Trên Mây", desc: "Vượt rừng sương tới Tengboche (3.860 m)" }
       },
       {
         name: "5. Dingboche", alt: "4.410 m",
         mallTitle: "Mall Dingboche",
         routeMix: ["river", "ice", "rough", "trail", "ice"],
+        gateType: "quiz",
         pos: new THREE.Vector3(22, 44, -1680),
-        questText: "Vượt sông băng, đường mòn cao nguyên & sườn tuyết ~420m tới Lobuche (4.940 m)!",
+        questText: "Chặng 5 (~420m): Cổng Đố Thiên Văn & Toán 100 chắn lối — giải đúng hoặc dùng 8 Coin để sang Lobuche (4.940 m)!",
         rewardBadge: { id: "b4", icon: "🔥", title: "Kiên Cường Trước Gió", desc: "Chạm cao nguyên Dingboche (4.410 m)" }
       },
       {
         name: "6. Lobuche", alt: "4.940 m",
         mallTitle: "Mall Lobuche",
         routeMix: ["ice", "rough", "ice", "trail", "ice"],
+        gateType: "storm",
         pos: new THREE.Vector3(-18, 60, -2100),
-        questText: "Leo sườn băng tuyết, đá gồ ghề & bệ bật ~420m tới Gorakshep (5.164 m)!",
+        questText: "Chặng 6 (~420m): Bão tuyết đỉnh cao — giữ Giữ ấm >= 45% (hoặc dùng 8 Coin) để vượt chốt tới Gorakshep (5.164 m)!",
         rewardBadge: { id: "b5", icon: "❄️", title: "Bước Chân Trên Băng", desc: "Vượt vùng băng giá tới Lobuche (4.940 m)" }
       },
       {
         name: "7. Gorakshep", alt: "5.164 m",
         mallTitle: "Mall Gorakshep",
         routeMix: ["rough", "ice", "rough", "ice", "ice"],
+        gateType: "bandit",
         pos: new THREE.Vector3(16, 76, -2520),
-        questText: "Vượt bãi đá băng gồ ghề & dốc tuyết cao ~420m tới Everest Base Camp (5.364 m)!",
+        questText: "Chặng 7 (~420m): Băng cướp phục kích hẻm băng — dùng Thể lực >= 65%, 1 Đồ ăn hoặc 6 Coin để tới Base Camp (5.364 m)!",
         rewardBadge: { id: "b6", icon: "🧭", title: "Chinh Phục Độ Cao 5.000m", desc: "Vượt mốc 5.164 m tại Gorakshep" }
       },
       {
         name: "8. Everest Base Camp", alt: "5.364 m",
         mallTitle: "Mall Everest Base Camp",
         routeMix: ["ice", "ice", "rough", "ice", "ice"],
+        gateType: "beast",
         pos: new THREE.Vector3(0, 92, -2940),
-        questText: "Chặng cuối ~420m trên băng tuyết vĩnh cửu & bệ bật lên Đỉnh Everest (8.849 m)!",
+        questText: "Chặng cuối (~420m): Thú dữ băng giá canh cổng Đỉnh Everest — giữ Thể lực >= 55% & Giữ ấm >= 50% (hoặc dựng Lều/Lửa)!",
         rewardBadge: { id: "b7", icon: "⛺", title: "Chiến Binh Base Camp", desc: "Chạm mốc Everest Base Camp (5.364 m)" }
       },
       {
         name: "9. Đỉnh Everest", alt: "8.849 m",
         mallTitle: "Mall Đỉnh Everest",
         routeMix: ["ice"],
+        gateType: "none",
         pos: new THREE.Vector3(0, 124, -3360),
         questText: "Chinh phục nóc nhà thế giới! Mở Tủ Huy Hiệu hoặc ghé Mall Đỉnh Everest 3 tầng.",
         rewardBadge: { id: "b8", icon: "👑", title: "Nóc Nhà Thế Giới 8.849m", desc: "Chinh phục thành công Đỉnh Everest!" }
@@ -473,7 +497,6 @@
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1600);
 
-    // Mặt Trời rực rỡ với quầng sáng & tia nắng bình minh
     const sunGroup = new THREE.Group();
     const sunCore = new THREE.Mesh(
       new THREE.SphereGeometry(18, 24, 20),
@@ -504,7 +527,6 @@
     mallDirLight.position.set(10, 30, 15);
     mallScene.add(mallDirLight);
 
-    // Tuyết & mưa tuyết ngẫu nhiên
     const SNOW_COUNT = 560;
     const snowPositions = new Float32Array(SNOW_COUNT * 3);
     const snowSpeeds = new Float32Array(SNOW_COUNT);
@@ -543,7 +565,7 @@
       }
     }
 
-    // 3. CÁC HÀM DỰNG NHÂN VẬT, LỀU TRẠI, ĐỊA HÌNH & TRẠM DỪNG MỞ RỘNG 10X
+    // 3. CÁC HÀM DỰNG NHÂN VẬT, LỀU TRẠI, ĐỊA HÌNH, CỔNG CHỐT CHẶNG & TRẠM DỪNG MỞ RỘNG 10X
     const groundBoxes = [];
     const rampSurfaces = [];
     const jumpPads = [];
@@ -551,6 +573,7 @@
     const mallDoors = [];
     const outdoorMallShoppers = [];
     const stationCampNPCs = [];
+    const stageGates = [];
 
     function createRobloxRig(shirtColor, pantsColor, hasBackpack) {
       const group = new THREE.Group();
@@ -802,13 +825,79 @@
       sideCreatures.push({ group: g, baseY: y, phase: Math.random() * Math.PI * 2, kind });
     }
 
+    // DỰNG CỔNG THỬ THÁCH CUỐI MỖI CHẶNG (MỖI CHẶNG MỘT KIỂU KHÁC NHAU)
+    function buildStageGate(idx, gateType, gatePos, nextPos) {
+      if (gateType === "none") return;
+      const gGroup = new THREE.Group();
+      gGroup.position.copy(gatePos);
+
+      const themeMap = {
+        quiz:   { color: 0x7c3aed, label: "CỔNG ĐỐ VUI CHẶNG " + (idx + 1) },
+        storm:  { color: 0x0284c7, label: "ĐÈO BÃO GIỮ ẤM " + (idx + 1) },
+        bandit: { color: 0xdc2626, label: "CHỐT CƯỚP ĐÈO " + (idx + 1) },
+        beast:  { color: 0x991b1b, label: "THÚ DỮ GÁC ĐÈO " + (idx + 1) }
+      };
+      const th = themeMap[gateType] || themeMap.quiz;
+
+      const pillarMat = new THREE.MeshLambertMaterial({ color: th.color });
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.6, 0.8), pillarMat);
+      pL.position.set(-4.2, 2.8, 0);
+      const pR = pL.clone();
+      pR.position.x = 4.2;
+
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(9.6, 1.6, 0.5),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(th.label, "#0f172a", "#fde047", 34) })
+      );
+      sign.position.set(0, 6.0, 0);
+
+      const barrierMat = new THREE.MeshBasicMaterial({
+        color: th.color, transparent: true, opacity: 0.34, side: THREE.DoubleSide
+      });
+      const barrier = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 4.8), barrierMat);
+      barrier.position.set(0, 2.5, 0);
+
+      gGroup.add(pL, pR, sign, barrier);
+
+      let guardian = null;
+      if (gateType === "bandit") {
+        guardian = createRobloxRig(0x111827, 0x7f1d1d, false).group;
+        guardian.position.set(1.8, 0, 1.4);
+        guardian.rotation.y = Math.PI;
+        gGroup.add(guardian);
+      } else if (gateType === "beast") {
+        guardian = new THREE.Group();
+        const bBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.8), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+        bBody.position.y = 0.8;
+        const bHead = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.9), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+        bHead.position.set(0, 1.3, 0.95);
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.1), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        eyeL.position.set(-0.24, 1.38, 1.42);
+        const eyeR = eyeL.clone(); eyeR.position.x = 0.24;
+        guardian.add(bBody, bHead, eyeL, eyeR);
+        guardian.position.set(1.5, 0, 1.3);
+        gGroup.add(guardian);
+      }
+
+      outdoorScene.add(gGroup);
+
+      stageGates.push({
+        stationIdx: idx,
+        gateType,
+        pos: gatePos.clone(),
+        nextPos: nextPos.clone(),
+        cleared: false,
+        barrier,
+        guardian,
+        quizData: (idx + 1) % 2 === 0 ? makeMathQuestion() : SOLAR_QUESTIONS[idx % SOLAR_QUESTIONS.length]
+      });
+    }
+
     // DỰNG TRẠM DỪNG MỞ RỘNG GẤP 10 LẦN (180M X 160M) + KHU TRẠI 10 LỀU & 12 NPC
     function buildExpandedStationAndMall(st, idx) {
-      // Sân trạm rộng 180m x 160m (từ z+80 đến z-80)
       const padColor = idx === 8 ? 0xfacc15 : (idx >= 5 ? 0xf1f5f9 : 0x4ade80);
       addFlatGround(st.pos.x, st.pos.y, st.pos.z, 180, 6, 160, padColor);
 
-      // Lối lát đá chính xuyên qua trạm
       const mainRoad = new THREE.Mesh(
         new THREE.BoxGeometry(10, 0.12, 158),
         new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
@@ -816,7 +905,6 @@
       mainRoad.position.set(st.pos.x, st.pos.y + 0.06, st.pos.z);
       outdoorScene.add(mainRoad);
 
-      // Cổng chào lớn ở lối vào trạm
       const gateGroup = new THREE.Group();
       const postMat = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
       const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.85, 6.2, 0.85), postMat);
@@ -833,7 +921,6 @@
       gateGroup.position.set(st.pos.x, st.pos.y, st.pos.z + 68);
       outdoorScene.add(gateGroup);
 
-      // Khu Trại Nghỉ Ngơi NPC cực lớn bên cánh phải trạm (10 lều + lửa trại trung tâm + 12 NPC)
       const campBanner = new THREE.Mesh(
         new THREE.BoxGeometry(11, 1.8, 0.5),
         new THREE.MeshBasicMaterial({ map: makeSignTexture("KHU TRẠI NGHỈ NGƠI & TIẾP TẾ", "#9a3412", "#fef08a", 34) })
@@ -857,7 +944,6 @@
         tent.position.set(tx, st.pos.y, tz);
         outdoorScene.add(tent);
 
-        // NPC đứng hoặc đi dạo quanh từng lều
         const npc = createRobloxRig(tentColors[(cIdx + 2) % tentColors.length], 0x1e293b, cIdx % 2 === 0);
         npc.group.position.set(tx - 3.2, st.pos.y, tz + 2.8);
         outdoorScene.add(npc.group);
@@ -872,7 +958,6 @@
         });
       });
 
-      // 2 Đống lửa trại lớn sưởi ấm giữa khu lều NPC + 2 NPC đứng sưởi ấm
       [[-32], [16]].forEach(([fz], fIdx) => {
         const fx = st.pos.x + 36;
         const fzPos = st.pos.z + fz;
@@ -894,7 +979,6 @@
         outdoorScene.add(camper.group);
       });
 
-      // Hàng cây thông & mỏm đá trang trí quanh rìa trạm rộng
       for (let edge = -68; edge <= 68; edge += 22) {
         if (idx <= 4) {
           addTree(st.pos.x - 80, st.pos.y, st.pos.z + edge, 1.35, idx >= 3);
@@ -905,7 +989,6 @@
         }
       }
 
-      // Mall 3 Tầng kính trong suốt bên cánh trái trạm
       const mallW = 18.0;
       const mallD = 22.0;
       const floorH = 4.5;
@@ -1044,7 +1127,6 @@
       });
     }
 
-    // Mây trôi & đỉnh núi xa hùng vĩ
     const clouds = [];
     for (let c = 0; c < 48; c++) {
       const cg = new THREE.Group();
@@ -1087,7 +1169,7 @@
       birds.push({ group: bg, leftWing, rightWing, cx, cy, cz, radius: 9 + (b % 4) * 2.5, speed: 1.1 + (b % 3) * 0.35, angle: b * 0.9 });
     }
 
-    // DỰNG 9 TRẠM VÀ 5 PHÂN ĐOẠN ĐỊA HÌNH ĐA DẠNG TRÊN MỖI CHẶNG ~260M NỐI LIỀN
+    // DỰNG 9 TRẠM, 5 PHÂN ĐOẠN ĐỊA HÌNH MỖI CHẶNG & CỔNG CHỐT CHẶNG KHÁC NHAU
     const challengePoints = [];
 
     STATIONS.forEach((st, idx) => {
@@ -1095,7 +1177,6 @@
 
       if (idx < STATIONS.length - 1) {
         const next = STATIONS[idx + 1];
-        // Nối từ mép bắc của trạm hiện tại (z - 79.5) tới mép nam của trạm kế tiếp (z + 79.5)
         const pStart = new THREE.Vector3(st.pos.x, st.pos.y, st.pos.z - 79.5);
         const pEnd = new THREE.Vector3(next.pos.x, next.pos.y, next.pos.z + 79.5);
         const mix = st.routeMix;
@@ -1110,11 +1191,10 @@
           const kind = mix[seg];
 
           if (kind === "forest") {
-            // Phân đoạn rừng thông & cầu gỗ
             const q1 = new THREE.Vector3().lerpVectors(a, b, 0.35);
             const q2 = new THREE.Vector3().lerpVectors(a, b, 0.65);
             addSmoothRamp(a, q1, 6.6, 0x65a30d);
-            addSmoothRamp(q1, q2, 5.4, 0x92400e); // cầu gỗ giữa rừng
+            addSmoothRamp(q1, q2, 5.4, 0x92400e);
             addSmoothRamp(q2, b, 6.6, 0x65a30d);
             for (let k = -3; k <= 3; k++) {
               const zPos = mid.z + k * 7.5;
@@ -1124,7 +1204,6 @@
             }
             addSideCreature(mid.x + 5.2, mid.y, mid.z, "monkey");
           } else if (kind === "river") {
-            // Phân đoạn vượt dòng sông băng & bục đá lớn
             const bankA = new THREE.Vector3().lerpVectors(a, b, 0.28);
             const bankB = new THREE.Vector3().lerpVectors(a, b, 0.72);
             addSmoothRamp(a, bankA, 6.4, 0x84cc16);
@@ -1146,7 +1225,6 @@
 
             addSmoothRamp(bankB, b, 6.4, 0x84cc16);
           } else if (kind === "trail") {
-            // Phân đoạn đường mòn quanh co bám sườn núi
             const bend1 = new THREE.Vector3().lerpVectors(a, b, 0.33);
             bend1.x += (seg % 2 === 0 ? 7.5 : -7.5);
             const bend2 = new THREE.Vector3().lerpVectors(a, b, 0.67);
@@ -1157,7 +1235,6 @@
             addRockCluster(bend1.x + 7, bend1.y, bend1.z, 1.5);
             addRockCluster(bend2.x - 7, bend2.y, bend2.z, 1.5);
           } else if (kind === "rough") {
-            // Phân đoạn đường đá gồ ghề nhấp nhô lên xuống
             const hill1 = new THREE.Vector3().lerpVectors(a, b, 0.3); hill1.y += 2.6;
             const dip = new THREE.Vector3().lerpVectors(a, b, 0.55); dip.y += 0.6;
             const hill2 = new THREE.Vector3().lerpVectors(a, b, 0.8); hill2.y += 3.0;
@@ -1169,7 +1246,6 @@
             addRockCluster(hill2.x + 7.5, hill2.y - 0.6, hill2.z, 1.5);
             addSideCreature(hill1.x - 5.2, hill1.y, hill1.z, "goat");
           } else {
-            // Phân đoạn leo núi băng tuyết & bệ bật lò xo
             const iceA = new THREE.Vector3().lerpVectors(a, b, 0.42);
             const iceB = new THREE.Vector3().lerpVectors(a, b, 0.54); iceB.y += 2.8;
             addSmoothRamp(a, iceA, 6.8, 0xe0f2fe);
@@ -1179,7 +1255,11 @@
           }
         }
 
-        // 12 đồng Coin rải đều dọc chặng dài
+        // Đặt Cổng Chốt Chặng ngay trước trạm kế tiếp
+        const gatePos = new THREE.Vector3().lerpVectors(pStart, pEnd, 0.94);
+        const safeNextPos = new THREE.Vector3(next.pos.x, next.pos.y + 1, next.pos.z + 56);
+        buildStageGate(idx, st.gateType, gatePos, safeNextPos);
+
         for (let c = 1; c <= 12; c++) {
           const ct = c / 13;
           addCoin(
@@ -1189,7 +1269,6 @@
           );
         }
 
-        // 2 Điểm Thử Thách trên mỗi chặng dài
         [0.34, 0.68].forEach((qt, qIdx) => {
           const pMid = new THREE.Vector3().lerpVectors(pStart, pEnd, qt);
           const orb = new THREE.Mesh(
@@ -1606,7 +1685,7 @@
       return bestY;
     }
 
-    // 6. CẬP NHẬT HUD & HÀNH ĐỘNG NGƯỜI CHƠI
+    // 6. CẬP NHẬT HUD, THỬ THÁCH CHỐT CHẶNG & HÀNH ĐỘNG NGƯỜI CHƠI
     function updateHUD() {
       const st = STATIONS[currentStationIdx];
       document.getElementById("hudStation").textContent = inMall
@@ -1639,6 +1718,194 @@
       setBar("barStam", "txtStam", stamina);
       setBar("barWarm", "txtWarm", warmth);
       setBar("barAccl", "txtAccl", acclim);
+    }
+
+    function passGateAndAdvance(gate) {
+      gate.cleared = true;
+      gate.barrier.visible = false;
+      if (gate.guardian) gate.guardian.visible = false;
+      closeModal("gateModal");
+      coinTotal += 4;
+      stamina = Math.min(100, stamina + 20);
+      warmth = Math.min(100, warmth + 20);
+      player.position.copy(gate.nextPos);
+      velY = 0;
+      const nextIdx = gate.stationIdx + 1;
+      currentStationIdx = nextIdx;
+      if (nextIdx > highestStationReached) {
+        highestStationReached = nextIdx;
+        if (STATIONS[nextIdx] && STATIONS[nextIdx].rewardBadge) {
+          unlockBadge(STATIONS[nextIdx].rewardBadge);
+        }
+      }
+      updateHUD();
+      setToast(`🎉 Đã vượt chốt chặng & nhận +4 Coin! Chào mừng tới ${STATIONS[nextIdx].name}!`);
+    }
+
+    function openGateModal() {
+      if (!activeGate || activeGate.cleared) return;
+      const g = activeGate;
+      const optBox = document.getElementById("gateOptions");
+      const fb = document.getElementById("gateFeedback");
+      optBox.innerHTML = "";
+      fb.textContent = "";
+
+      if (g.gateType === "quiz") {
+        document.getElementById("gateTitle").textContent = "🪐 Thử Thách Chốt Chặng: Cổng Trí Tuệ";
+        document.getElementById("gateSub").textContent = "Trả lời đúng câu hỏi hoặc dùng 8 Coin để mở khóa cổng sang trạm mới.";
+        document.getElementById("gateDesc").textContent = g.quizData.q;
+
+        g.quizData.opts.forEach((optText, i) => {
+          const btn = document.createElement("button");
+          btn.className = "opt-btn";
+          btn.textContent = `${["A", "B", "C"][i]}. ${optText}`;
+          btn.onclick = () => {
+            if (i === g.quizData.ans) {
+              passGateAndAdvance(g);
+            } else {
+              warmth = Math.max(0, warmth - 12);
+              updateHUD();
+              fb.style.color = "#dc2626";
+              fb.textContent = "❄️ Chưa đúng rồi! Gió núi thổi qua làm giảm 12% Giữ ấm, thử lại nhé!";
+            }
+          };
+          optBox.appendChild(btn);
+        });
+
+        const skipBtn = document.createElement("button");
+        skipBtn.className = "opt-btn";
+        skipBtn.textContent = `🪙 Dùng 8 Coin mở khóa nhanh (Đang có ${coinTotal} Coin)`;
+        skipBtn.onclick = () => {
+          if (coinTotal < 8) {
+            fb.style.color = "#dc2626";
+            fb.textContent = "🪙 Không đủ 8 Coin! Hãy trả lời câu đố hoặc nhặt thêm Coin nhé.";
+            return;
+          }
+          coinTotal -= 8;
+          passGateAndAdvance(g);
+        };
+        optBox.appendChild(skipBtn);
+      } else if (g.gateType === "storm") {
+        document.getElementById("gateTitle").textContent = "❄️ Thử Thách Chốt Chặng: Đèo Bão & Giữ Ấm";
+        document.getElementById("gateSub").textContent = `Giữ ấm hiện tại: ${Math.round(warmth)}% • Cần >= 45% Giữ ấm để vượt đèo bão.`;
+        document.getElementById("gateDesc").textContent = "Cơn gió tuyết đang gào thét trước cửa đèo! Hãy giữ thân nhiệt ấm áp hoặc dùng vật phẩm/Coin.";
+
+        const btnPass = document.createElement("button");
+        btnPass.className = "opt-btn";
+        btnPass.textContent = "🧥 Xông pha vượt đèo bão (Cần Giữ ấm >= 45%)";
+        btnPass.onclick = () => {
+          if (warmth >= 45) {
+            warmth = Math.max(20, warmth - 15);
+            passGateAndAdvance(g);
+          } else {
+            warmth = Math.max(0, warmth - 12);
+            updateHUD();
+            fb.style.color = "#dc2626";
+            fb.textContent = "🥶 Lạnh quá chưa vượt được! Hãy bấm 'Ăn uống', dựng Lều/Lửa hoặc mua Áo Ấm ở Mall.";
+          }
+        };
+        optBox.appendChild(btnPass);
+
+        const btnCoin = document.createElement("button");
+        btnCoin.className = "opt-btn";
+        btnCoin.textContent = `🪙 Dùng 8 Coin mua khiên chắn bão vượt chốt (Đang có ${coinTotal} Coin)`;
+        btnCoin.onclick = () => {
+          if (coinTotal < 8) {
+            fb.style.color = "#dc2626";
+            fb.textContent = "🪙 Chưa đủ 8 Coin! Hãy ăn đồ nóng hoặc vào Mall tăng Giữ ấm.";
+            return;
+          }
+          coinTotal -= 8;
+          passGateAndAdvance(g);
+        };
+        optBox.appendChild(btnCoin);
+      } else if (g.gateType === "bandit") {
+        document.getElementById("gateTitle").textContent = "🦹 Thử Thách Chốt Chặng: Băng Cướp Đèo Núi";
+        document.getElementById("gateSub").textContent = `Thể lực: ${Math.round(stamina)}% • Đồ ăn: ${foodCount} • Coin: ${coinTotal}`;
+        document.getElementById("gateDesc").textContent = "Bọn cướp chặn lối hẹp trên núi! Chọn cách xử lý khôn ngoan để đi tiếp:";
+
+        const btnFight = document.createElement("button");
+        btnFight.className = "opt-btn";
+        btnFight.textContent = "💪 Áp đảo đẩy lui cướp (Cần Thể lực >= 65%)";
+        btnFight.onclick = () => {
+          if (stamina >= 65) {
+            stamina = Math.max(20, stamina - 20);
+            passGateAndAdvance(g);
+          } else {
+            stamina = Math.max(0, stamina - 12);
+            updateHUD();
+            fb.style.color = "#dc2626";
+            fb.textContent = "😓 Thể lực chưa đủ 65% để đẩy lui cướp! Hãy ăn uống hoặc chọn cách khác.";
+          }
+        };
+        optBox.appendChild(btnFight);
+
+        const btnFood = document.createElement("button");
+        btnFood.className = "opt-btn";
+        btnFood.textContent = `🍜 Đưa 1 Đồ ăn đánh lạc hướng bọn cướp (Còn ${foodCount} phần)`;
+        btnFood.onclick = () => {
+          if (foodCount <= 0) {
+            fb.style.color = "#dc2626";
+            fb.textContent = "🍜 Bạn đã hết đồ ăn mang theo!";
+            return;
+          }
+          foodCount -= 1;
+          passGateAndAdvance(g);
+        };
+        optBox.appendChild(btnFood);
+
+        const btnPay = document.createElement("button");
+        btnPay.className = "opt-btn";
+        btnPay.textContent = `🪙 Đưa 6 Coin để đi qua an toàn (Đang có ${coinTotal} Coin)`;
+        btnPay.onclick = () => {
+          if (coinTotal < 6) {
+            fb.style.color = "#dc2626";
+            fb.textContent = "🪙 Không đủ 6 Coin!";
+            return;
+          }
+          coinTotal -= 6;
+          passGateAndAdvance(g);
+        };
+        optBox.appendChild(btnPay);
+      } else if (g.gateType === "beast") {
+        document.getElementById("gateTitle").textContent = "🐺 Thử Thách Chốt Chặng: Thú Dữ Gác Đèo";
+        document.getElementById("gateSub").textContent = `Thể lực: ${Math.round(stamina)}% • Giữ ấm: ${Math.round(warmth)}% • Lều/Lửa: ${campActive ? "Đang bật" : "Chưa bật"}`;
+        document.getElementById("gateDesc").textContent = "Thú dữ gầm vang chắn ngang cửa ải! Cần Thể lực >= 55% và Giữ ấm >= 50% (hoặc dựng Lều/Lửa trại gần cổng để xua thú).";
+
+        const btnOvercome = document.createElement("button");
+        btnOvercome.className = "opt-btn";
+        btnOvercome.textContent = "🔥 Vượt qua thú dữ (Cần Thể lực >= 55% & Giữ ấm >= 50%, hoặc có Lều/Lửa)";
+        btnOvercome.onclick = () => {
+          const ok = campActive || (stamina >= 55 && warmth >= 50);
+          if (ok) {
+            stamina = Math.max(20, stamina - 15);
+            passGateAndAdvance(g);
+          } else {
+            stamina = Math.max(0, stamina - 10);
+            warmth = Math.max(0, warmth - 10);
+            updateHUD();
+            fb.style.color = "#dc2626";
+            fb.textContent = "🐾 Thú dữ còn hung dữ! Hãy ăn uống/giữ ấm đủ ngưỡng hoặc dựng Lều Mông Cổ gần cổng.";
+          }
+        };
+        optBox.appendChild(btnOvercome);
+
+        const btnCoin = document.createElement("button");
+        btnCoin.className = "opt-btn";
+        btnCoin.textContent = `🪙 Dùng 8 Coin ném mồi nhử thú dữ mở đường (Đang có ${coinTotal} Coin)`;
+        btnCoin.onclick = () => {
+          if (coinTotal < 8) {
+            fb.style.color = "#dc2626";
+            fb.textContent = "🪙 Không đủ 8 Coin!";
+            return;
+          }
+          coinTotal -= 8;
+          passGateAndAdvance(g);
+        };
+        optBox.appendChild(btnCoin);
+      }
+
+      document.getElementById("gateModal").style.display = "flex";
     }
 
     function eatRation() {
@@ -2029,7 +2296,6 @@
       if (mallPortalCooldown > 0) mallPortalCooldown -= dt;
       if (dawnBannerTimer > 0) dawnBannerTimer -= dt;
 
-      // Chu kỳ Ngày / Đêm & Hiệu ứng Mặt Trời Mọc Bình Minh
       phaseTimer -= dt;
       if (phaseTimer <= 0) {
         if (!isNight) {
@@ -2058,7 +2324,6 @@
         ? String(Math.min(1, dawnBannerTimer / 2.5))
         : "0";
 
-      // Quỹ đạo Mặt Trời từ chân trời mọc lên cao giữa trưa rồi lặn dần
       const dayProgress = isNight ? 0 : Math.max(0, Math.min(1, 1 - phaseTimer / DAY_DURATION));
       const sunY = isNight ? -25 : (-4 + Math.sin(dayProgress * Math.PI) * 115);
       const sunX = 140 - dayProgress * 280;
@@ -2150,6 +2415,27 @@
           velY = 0;
           onGround = true;
         }
+
+        // Kiểm tra Cổng Chốt Chặng cuối mỗi chặng
+        let nearGate = null;
+        for (const g of stageGates) {
+          if (g.guardian) {
+            g.guardian.position.x = 1.5 + Math.sin(elapsed * 2.4 + g.stationIdx) * 1.4;
+          }
+          if (!g.cleared) {
+            const horizD = Math.hypot(player.position.x - g.pos.x, player.position.z - g.pos.z);
+            const vertD = Math.abs(player.position.y - g.pos.y);
+            if (horizD < 8.5 && vertD < 6.0) {
+              nearGate = g;
+            }
+            if (horizD < 4.6 && vertD < 4.5 && player.position.z < g.pos.z + 0.5) {
+              player.position.z = g.pos.z + 1.4;
+              setToast("🚧 Có Cổng Thử Thách Chốt Chặng! Bấm 'Vượt Chốt Chặng' để chinh phục!");
+            }
+          }
+        }
+        activeGate = nearGate;
+        document.getElementById("btnGate").style.display = nearGate ? "flex" : "none";
 
         if (mallPortalCooldown <= 0 && !sleepingInTent) {
           for (const md of mallDoors) {
